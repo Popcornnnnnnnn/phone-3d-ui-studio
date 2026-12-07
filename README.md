@@ -44,6 +44,17 @@ Open **[phone3d.popcornnn.xyz](https://phone3d.popcornnn.xyz)** directly in any 
 - **Phone-Only Solo Mode:** Mobile visitors opening the site directly get an immediate full-screen **Elastic Tray** playground with handheld gyro calibration, touch-drag fallback, Web Audio catch/drop feedback, and a **Pair Desktop** modal.
 - **Interactive 3D UI Showcase (`3D UI Showcase`):** Switch between 3 built-in real-time Canvas2D demo screens (**Audio Deck**, **Weather Card**, **Stack Cards** — controllable remotely from a paired phone) or drop in your own **Local MP4**.
 
+## Run locally or set up ARKit 6DoF Pro with your AI agent
+
+Just want to try it? Open **[phone3d.popcornnn.xyz](https://phone3d.popcornnn.xyz)** in your browser. Want to run the studio locally, deploy your own Cloudflare Worker, or build the **Native Mac + iPhone ARKit 6DoF Pro** companion? Send this to **Claude Code, Codex, Cursor, or any coding agent**:
+
+```text
+Clone and set up https://github.com/Popcornnnnnnnn/phone-3d-ui-studio locally. Ask me whether I want the local Web Playground (`npm ci && npm run dev`), my own Cloudflare Workers deploy, or the Native Mac + iPhone ARKit 6DoF Pro setup (following docs/QUICKSTART.zh-CN.md and ios/README.md), handle the build and verification (`npm run check`), and pause only for Xcode signing or device pairing.
+```
+
+<details>
+<summary><strong>Manual local run &amp; Cloudflare deploy commands (for agents or contributors)</strong></summary>
+
 ### Run & Deploy the Web Playground
 
 ```sh
@@ -53,6 +64,8 @@ npm run build:public            # Builds dist/ (base /) and strips private publi
 ```
 
 Cloudflare deployment uses single-origin **Workers Static Assets + Durable Object (`RoomRelay`)** configured in [`worker/wrangler.toml`](worker/wrangler.toml) and [`worker/src/index.ts`](worker/src/index.ts), with [`public/.assetsignore`](public/.assetsignore) excluding `local-assets/`. Processed public GLBs live in `public/models/` alongside self-hosted Three.js Draco decoders in `public/draco/`.
+
+</details>
 
 ### 3D Model Credits (CC-BY 4.0)
 

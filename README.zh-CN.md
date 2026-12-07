@@ -37,6 +37,17 @@
 - **手机端单机模式（Solo Mode）：** 手机直接打开网页即可进入全屏 **Elastic Tray** 游玩界面，内置手持姿态校准、触控拖拽回退、Web Audio 音效反馈，并可随时输入 6 位房间码与桌面配对。
 - **交互式 3D UI 展台（3D UI Showcase）：** 内置 3 套实时 Canvas2D 交互屏幕（**Audio Deck**、**Weather Card**、**Stack Cards**，配对后可由手机远程控制与倾斜），同时保留 **Local MP4** 本地录屏预览。
 
+## 让 AI Agent 帮你本地运行或配置 ARKit 6DoF Pro
+
+只想体验？直接打开 **[phone3d.popcornnn.xyz](https://phone3d.popcornnn.xyz)** 即可零安装游玩。如果想本地运行、自己部署到 Cloudflare Workers，或者搭建 **原生 Mac + iPhone ARKit 6DoF Pro** 环境，直接把下面这段话发给 **Claude Code、Codex、Cursor 或任意编程 Agent**：
+
+```text
+拉取并帮我本地配置 https://github.com/Popcornnnnnnnn/phone-3d-ui-studio。先问我是想跑本地 Web 游乐场（`npm ci && npm run dev`）、部署自己的 Cloudflare Workers，还是按 docs/QUICKSTART.zh-CN.md 和 ios/README.md 构建原生 Mac + iPhone ARKit 6DoF Pro，完成构建与 `npm run check` 验证，只在需要 Xcode 签名或手机配对时提示我。
+```
+
+<details>
+<summary><strong>手动本地运行与 Cloudflare 部署命令（供 Agent 或贡献者参考）</strong></summary>
+
 ### 本地运行与 Cloudflare 部署
 
 ```sh
@@ -46,6 +57,8 @@ npm run build:public            # 构建 dist/（base /）并移除私有 public
 ```
 
 线上部署采用单域名 **Cloudflare Workers Static Assets + Durable Object（`RoomRelay`）**，配置见 [`worker/wrangler.toml`](worker/wrangler.toml) 与 [`worker/src/index.ts`](worker/src/index.ts)，并通过 [`public/.assetsignore`](public/.assetsignore) 排除 `local-assets/`。公开轻量化 GLB 位于 `public/models/`，Draco 解码器自托管于 `public/draco/`。
+
+</details>
 
 ### 3D 模型开源致谢（CC-BY 4.0）
 
