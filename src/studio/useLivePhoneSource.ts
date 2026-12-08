@@ -88,6 +88,12 @@ export type LivePhoneStatus = 'idle' | 'connecting' | 'ready' | 'error'
 export type PoseSyncMode = 'live' | 'frame-clock' | 'estimated'
 export type { PosePresentationMode } from './posePresentation'
 
+export const DEFAULT_LIVE_POSE_PRESENTATION_MODE: PosePresentationMode = 'ultra'
+
+export function shouldRequestPoseRender(mode: PosePresentationMode) {
+  return !usesVideoAlignedPose(mode)
+}
+
 export interface LivePhoneStats {
   browsers: number
   phones: number
@@ -883,7 +889,7 @@ export function useLivePhoneSource(
   const previousUltraPoseKinematicsRef =
     useRef<LivePoseKinematics | null>(null)
   const posePresentationModeRef =
-    useRef<PosePresentationMode>('synchronized')
+    useRef<PosePresentationMode>(DEFAULT_LIVE_POSE_PRESENTATION_MODE)
   const liveFrameRenderRef = useRef<LiveFrameRenderSignal | null>(null)
   const lastFrameReceivedRef = useRef<number | null>(null)
   const lastFrameRenderedRef = useRef<number | null>(null)
@@ -943,7 +949,7 @@ export function useLivePhoneSource(
   const [screenStale, commitScreenStale] = useDeduplicatedState(false)
   const [poseStale, setPoseStale] = useState(false)
   const [posePresentationMode, setPosePresentationModeState] =
-    useState<PosePresentationMode>('synchronized')
+    useState<PosePresentationMode>(DEFAULT_LIVE_POSE_PRESENTATION_MODE)
   const [poseDiagnostics, setPoseDiagnostics] =
     useState<LivePoseDiagnostics | null>(null)
   const [status, commitStatus] = useDeduplicatedState<LivePhoneStatus>('idle')
@@ -2340,11 +2346,13 @@ export function useLivePhoneSource(
         })
       }
       setPoseReady(true)
-      liveRenderScheduler.request({
-        cause: 'pose',
-        generation: liveRenderScheduler.generation,
-        poseSequence: message.timestampMs,
-      })
+      if (shouldRequestPoseRender(posePresentationModeRef.current)) {
+        liveRenderScheduler.request({
+          cause: 'pose',
+          generation: liveRenderScheduler.generation,
+          poseSequence: message.timestampMs,
+        })
+      }
 
       const now = performance.now()
       if (now - lastPoseUiUpdate > 200) {

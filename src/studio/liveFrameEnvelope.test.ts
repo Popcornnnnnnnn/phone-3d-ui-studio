@@ -104,13 +104,22 @@ describe('live frame envelope', () => {
     })
   })
 
-  it('accepts explicit ScreenCaptureKit display-time and PTS sources', () => {
+  it('accepts explicit ScreenCaptureKit and Android MediaProjection PTS sources', () => {
     for (const captureTimestampSource of [
       'screencapturekit-display-time',
       'screencapturekit-presentation-timestamp',
+      'mediaprojection-presentation-timestamp',
     ]) {
       const parsed = parseLiveFrameEnvelope(
-        envelope(frameMetadata({ captureTimestampSource })).buffer,
+        envelope(
+          frameMetadata({
+            captureSource:
+              captureTimestampSource === 'mediaprojection-presentation-timestamp'
+                ? 'android-mediaprojection'
+                : 'screencapturekit-host',
+            captureTimestampSource,
+          }),
+        ).buffer,
       )
       expect(parsed?.metadata.captureTimestampSource).toBe(
         captureTimestampSource,

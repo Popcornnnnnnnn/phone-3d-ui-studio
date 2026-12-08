@@ -298,32 +298,43 @@ export class LiveRenderScheduler {
     })
   }
 
+  private requiredTokensForPending() {
+    return this.pending?.causes.has('video')
+      ? 1
+      : PHASE_RENDER_BUCKET_CAPACITY
+  }
+
   private refillTokens(nowMs: number) {
     const previousMs = this.tokenRefilledAtMs
     this.tokenRefilledAtMs = nowMs
-    if (previousMs === null || nowMs <= previousMs) return
-    this.tokens = Math.min(
-      PHASE_RENDER_BUCKET_CAPACITY,
-      this.tokens + ((nowMs - previousMs) * this.phaseRenderCapHz) / 1_000,
-    )
+    if (previousMs === null || nowMs <= previousMs) return this.tokens
+    const unclampedTokens =
+      this.tokens + ((nowMs - previousMs) * this.phaseRenderCapHz) / 1_000
+    this.tokens = Math.min(PHASE_RENDER_BUCKET_CAPACITY, unclampedTokens)
+    return unclampedTokens
   }
 
   private nextEligibleAtMs(nowMs: number) {
-    this.refillTokens(nowMs)
+    const unclampedTokens = this.refillTokens(nowMs)
+    const requiredTokens = this.requiredTokensForPending()
     const tokenReadyAtMs =
-      this.tokens >= 1
+      this.tokens >= requiredTokens
         ? nowMs
-        : nowMs + ((1 - this.tokens) * 1_000) / this.phaseRenderCapHz
+        : nowMs +
+          ((requiredTokens - this.tokens) * 1_000) / this.phaseRenderCapHz
     const separationReadyAtMs =
       this.lastAdvanceAtMs === null
         ? nowMs
         : this.lastAdvanceAtMs + MINIMUM_PHASE_SHIFT_SEPARATION_MS
-    return Math.max(tokenReadyAtMs, separationReadyAtMs)
+    return {
+      eligibleAtMs: Math.max(tokenReadyAtMs, separationReadyAtMs),
+      unclampedTokens,
+    }
   }
 
   private armWakeup(nowMs: number) {
     if (!this.pending || !this.root || !this.visibleValue) return
-    const eligibleAtMs = this.nextEligibleAtMs(nowMs)
+    const { eligibleAtMs } = this.nextEligibleAtMs(nowMs)
     if (
       this.wakeupHandle !== null &&
       this.wakeupAtMs !== null &&
@@ -362,7 +373,8 @@ export class LiveRenderScheduler {
     }
 
     const nowMs = this.environment.nowMs()
-    const eligibleAtMs = this.nextEligibleAtMs(nowMs)
+    const wasWaitingForSlot = this.wakeupAtMs !== null
+    const { eligibleAtMs, unclampedTokens } = this.nextEligibleAtMs(nowMs)
     if (eligibleAtMs > nowMs + 0.01) {
       this.rateLimitedAttempts += 1
       this.armWakeup(nowMs)
@@ -375,7 +387,14 @@ export class LiveRenderScheduler {
       this.wakeupAtMs = null
     }
 
-    this.tokens = Math.max(0, this.tokens - 1)
+    const preserveSubFrameCarryover =
+      wasWaitingForSlot &&
+      unclampedTokens > PHASE_RENDER_BUCKET_CAPACITY &&
+      unclampedTokens - PHASE_RENDER_BUCKET_CAPACITY < 1
+    this.tokens = Math.max(
+      0,
+      (preserveSubFrameCarryover ? unclampedTokens : this.tokens) - 1,
+    )
     const pending = this.pending
     this.pending = null
     const dispatch: LiveRenderDispatch = {

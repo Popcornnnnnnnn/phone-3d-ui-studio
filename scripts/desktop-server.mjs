@@ -2,23 +2,14 @@ import { fork } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
-import { networkInterfaces } from 'node:os'
 import { dirname, extname, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pairingEndpoints } from '../shared/pairingEndpoints.mjs'
+
+export { pairingEndpoints }
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.glb': 'model/gltf-binary' }
-
-export function pairingEndpoints(port, interfaces = networkInterfaces()) {
-  return Object.entries(interfaces).flatMap(([name, entries]) =>
-    (entries ?? []).filter((item) => !item.internal && item.family === 'IPv4' && !/^(utun|awdl|llw|bridge)/.test(name))
-      .map((item) => {
-        const url = `ws://${item.address}:${port}/`
-        const link = new URL('phone3dstudio://pair')
-        link.searchParams.set('bridge', url)
-        return { name, url, pairingURL: link.href }
-      }))
-}
 
 export function createDesktopWebServer(directory) {
   const publicRoot = resolve(directory)

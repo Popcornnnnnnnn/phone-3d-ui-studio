@@ -29,12 +29,14 @@ export type EncoderTuning =
 export type CaptureSource =
   | 'screencapturekit-host'
   | 'replaykit-broadcast-upload'
+  | 'android-mediaprojection'
 
 export type CaptureTimestampSource =
   | 'replaykit-presentation-timestamp'
   | 'replaykit-presentation-timestamp-future-tolerated'
   | 'screencapturekit-display-time'
   | 'screencapturekit-presentation-timestamp'
+  | 'mediaprojection-presentation-timestamp'
   | 'callback-fallback'
 
 export interface BridgeStatusMessage {
@@ -228,7 +230,8 @@ function encoderTuningOrLegacyDefault(value: unknown): EncoderTuning | null {
 
 function captureSourceOrNull(value: unknown): CaptureSource | null {
   return value === 'screencapturekit-host' ||
-    value === 'replaykit-broadcast-upload'
+    value === 'replaykit-broadcast-upload' ||
+    value === 'android-mediaprojection'
     ? value
     : null
 }
@@ -246,6 +249,7 @@ function parseCaptureTimestampSource(
     value === 'replaykit-presentation-timestamp-future-tolerated' ||
     value === 'screencapturekit-display-time' ||
     value === 'screencapturekit-presentation-timestamp' ||
+    value === 'mediaprojection-presentation-timestamp' ||
     value === 'callback-fallback'
     ? value
     : null
@@ -263,7 +267,8 @@ function captureTimestampMeasurementIsValid(
   if (
     source === 'replaykit-presentation-timestamp' ||
     source === 'screencapturekit-display-time' ||
-    source === 'screencapturekit-presentation-timestamp'
+    source === 'screencapturekit-presentation-timestamp' ||
+    source === 'mediaprojection-presentation-timestamp'
   ) {
     return sampleAgeMs >= 0 && sampleAgeMs <= 1_000
   }

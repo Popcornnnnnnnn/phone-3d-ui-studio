@@ -1,4 +1,9 @@
+import { spawn } from 'node:child_process'
+import net from 'node:net'
+import { WebSocket } from 'ws'
 import { describe, expect, it, vi } from 'vitest'
+import { parseLiveFrameEnvelope } from '../src/studio/liveFrameEnvelope'
+import { parseLiveTextMessage } from '../src/studio/liveProtocol'
 import {
   activeBrowserLeaseFailureReason,
   beginBrowserFrameLease,
@@ -1316,55 +1321,44 @@ describe('bridge lightweight benchmark status', () => {
 })
 
 describe('bridge browser frame backpressure admission', () => {
-  const maximumBufferedBytes = 64 * 1024
+  const maximumBufferedBytes = 256 * 1024
 
   it('admits one oversized frame when the browser queue is empty', () => {
     expect(
-      shouldDropBrowserFrameForBackpressure(
-        0,
-        maximumBufferedBytes * 2,
-        maximumBufferedBytes,
-      ),
+      shouldDropBrowserFrameForBackpressure(0, maximumBufferedBytes * 2),
+    ).toBe(false)
+  })
+
+  it('admits a 15 Mbps IDR keyframe behind a small in-flight tail under the default 256 KiB cap', () => {
+    expect(
+      shouldDropBrowserFrameForBackpressure(64 * 1024, 144 * 1024),
     ).toBe(false)
   })
 
   it('rejects an oversized frame when any older bytes are queued', () => {
     expect(
-      shouldDropBrowserFrameForBackpressure(
-        1,
-        maximumBufferedBytes * 2,
-        maximumBufferedBytes,
-      ),
+      shouldDropBrowserFrameForBackpressure(1, maximumBufferedBytes * 2),
     ).toBe(true)
   })
 
-  it('rejects a small frame when its projected queue crosses the limit', () => {
+  it('rejects a small frame when its projected queue crosses the default limit', () => {
     expect(
-      shouldDropBrowserFrameForBackpressure(
-        maximumBufferedBytes - 1,
-        2,
-        maximumBufferedBytes,
-      ),
+      shouldDropBrowserFrameForBackpressure(maximumBufferedBytes - 1, 2),
     ).toBe(true)
   })
 
-  it('admits a frame that makes the projected queue exactly the limit', () => {
+  it('admits a frame that makes the projected queue exactly the default limit', () => {
     expect(
       shouldDropBrowserFrameForBackpressure(
         maximumBufferedBytes - 1_024,
         1_024,
-        maximumBufferedBytes,
       ),
     ).toBe(false)
   })
 
-  it('rejects another byte once the queue is already at the limit', () => {
+  it('rejects another byte once the queue is already at the default limit', () => {
     expect(
-      shouldDropBrowserFrameForBackpressure(
-        maximumBufferedBytes,
-        1,
-        maximumBufferedBytes,
-      ),
+      shouldDropBrowserFrameForBackpressure(maximumBufferedBytes, 1),
     ).toBe(true)
   })
 })
@@ -1395,7 +1389,283 @@ describe('connected phone hardware profile resolution', () => {
     })
 
     expect(
+      resolveConnectedPhoneProfile([
+        { role: 'phone-pose', deviceModel: 'Android' },
+      ]),
+    ).toMatchObject({
+      profileId: 'android-adaptive',
+      deviceModel: 'Android',
+      status: 'recognized',
+    })
+
+    expect(
       resolveConnectedPhoneProfile([{ role: 'phone', deviceModel: '   ' }]),
     ).toBeNull()
+  })
+})
+
+function reserveFreePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer()
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      const port = typeof address === 'object' && address ? address.port : 0
+      server.close((error) => (error ? reject(error) : resolve(port)))
+    })
+  })
+}
+
+describe('android companion P3D1 and phone-pose live-bridge interop', () => {
+  it('selects android-adaptive, relays P3D1 H.264 frames, and returns raw TCP frame-ack', async () => {
+    const wsPort = await reserveFreePort()
+    const rawPort = await reserveFreePort()
+    const bridge = spawn(process.execPath, ['scripts/live-bridge.mjs'], {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        PHONE_BRIDGE_HOST: '127.0.0.1',
+        PHONE_BRIDGE_PORT: String(wsPort),
+        PHONE_BRIDGE_FRAME_PORT: String(rawPort),
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+
+    const sockets = []
+    let rawSocket = null
+    try {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error('live-bridge did not start in time')),
+          8_000,
+        )
+        let stdout = ''
+        bridge.stdout.on('data', (chunk) => {
+          stdout += chunk.toString()
+          if (stdout.includes('Low-latency iPhone frame endpoint:')) {
+            clearTimeout(timer)
+            resolve()
+          }
+        })
+        bridge.once('exit', (code) => {
+          clearTimeout(timer)
+          reject(new Error(`live-bridge exited early with code ${code}`))
+        })
+      })
+
+      const openWs = (url) =>
+        new Promise((resolve, reject) => {
+          const ws = new WebSocket(url)
+          sockets.push(ws)
+          ws.once('open', () => resolve(ws))
+          ws.once('error', reject)
+        })
+
+      const browserFrameWs = await openWs(
+        `ws://127.0.0.1:${wsPort}/?role=browser&clientId=test-browser`,
+      )
+      const browserPoseWs = await openWs(
+        `ws://127.0.0.1:${wsPort}/?role=browser-pose&clientId=test-browser`,
+      )
+
+      const androidStatusPromise = new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error('timed out waiting for android-adaptive bridge-status')),
+          4_000,
+        )
+        browserFrameWs.on('message', (data, isBinary) => {
+          if (isBinary) return
+          const msg = parseLiveTextMessage(data.toString())
+          if (
+            msg?.type === 'bridge-status' &&
+            msg.deviceProfile?.profileId === 'android-adaptive'
+          ) {
+            clearTimeout(timer)
+            resolve(msg)
+          }
+        })
+      })
+
+      const phonePoseWs = await openWs(
+        `ws://127.0.0.1:${wsPort}/?role=phone-pose&deviceModel=Android&producerSessionId=android-e2e-1&captureSource=android-mediaprojection`,
+      )
+      phonePoseWs.send(
+        JSON.stringify({ type: 'phone-identity', deviceModel: 'Android' }),
+      )
+
+      const bridgeStatus = await androidStatusPromise
+      expect(bridgeStatus.deviceProfile).toMatchObject({
+        profileId: 'android-adaptive',
+        deviceModel: 'Android',
+        status: 'recognized',
+      })
+
+      const relayedPosePromise = new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error('timed out waiting for relayed pose')),
+          4_000,
+        )
+        browserPoseWs.on('message', (data, isBinary) => {
+          if (isBinary) return
+          const msg = parseLiveTextMessage(data.toString())
+          if (msg?.type === 'pose' && msg.captureSource === 'android-mediaprojection') {
+            clearTimeout(timer)
+            resolve(msg)
+          }
+        })
+      })
+
+      const nowMs = Date.now()
+      phonePoseWs.send(
+        JSON.stringify({
+          type: 'pose',
+          producerSessionId: 'android-e2e-1',
+          captureSource: 'android-mediaprojection',
+          timestampMs: nowMs,
+          quaternion: [0, 0, 0, 1],
+          rotationRate: [0.01, -0.02, 0.03],
+          requestedHz: 60,
+          sampleIntervalMs: 16.6,
+        }),
+      )
+      const relayedPose = await relayedPosePromise
+      expect(relayedPose.quaternion).toEqual([0, 0, 0, 1])
+
+      const relayedFramePromise = new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error('timed out waiting for relayed P3D1 frame')),
+          4_000,
+        )
+        browserFrameWs.on('message', (data, isBinary) => {
+          if (!isBinary) return
+          const buf = Buffer.isBuffer(data) ? data : Buffer.from(data)
+          const arrayBuffer = buf.buffer.slice(
+            buf.byteOffset,
+            buf.byteOffset + buf.byteLength,
+          )
+          const parsed = parseLiveFrameEnvelope(arrayBuffer)
+          if (parsed && parsed.metadata.frameId === 99) {
+            clearTimeout(timer)
+            resolve(parsed)
+          }
+        })
+      })
+
+      rawSocket = net.createConnection({ host: '127.0.0.1', port: rawPort })
+      await new Promise((resolve, reject) => {
+        rawSocket.once('connect', resolve)
+        rawSocket.once('error', reject)
+      })
+
+      const rawAckPromise = new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error('timed out waiting for raw TCP frame-ack')),
+          4_000,
+        )
+        let incoming = Buffer.alloc(0)
+        rawSocket.on('data', (chunk) => {
+          incoming = Buffer.concat([incoming, chunk])
+          while (incoming.byteLength >= 4) {
+            const len = incoming.readUInt32BE(0)
+            if (incoming.byteLength < 4 + len) return
+            const text = incoming.subarray(4, 4 + len).toString('utf8')
+            incoming = incoming.subarray(4 + len)
+            const control = JSON.parse(text)
+            if (control.type === 'frame-ack' && control.frameId === 99) {
+              clearTimeout(timer)
+              resolve(control)
+            }
+          }
+        })
+      })
+
+      const h264Payload = Buffer.from([
+        0x00, 0x00, 0x00, 0x01, 0x67, 0x42, 0x00, 0x2a,
+        0x00, 0x00, 0x00, 0x01, 0x68, 0xce, 0x3c, 0x80,
+        0x00, 0x00, 0x00, 0x01, 0x65, 0x88, 0x84,
+      ])
+      const metaBytes = Buffer.from(
+        JSON.stringify({
+          type: 'frame-meta',
+          producerSessionId: 'android-e2e-1',
+          captureSource: 'android-mediaprojection',
+          frameId: 99,
+          timestampMs: nowMs,
+          captureAtMs: nowMs,
+          callbackAtMs: nowMs + 1,
+          encodeStartedAtMs: nowMs,
+          encodedAtMs: nowMs + 2,
+          width: 960,
+          height: 2134,
+          orientation: 'portrait',
+          jpegBytes: h264Payload.byteLength,
+          codec: 'h264',
+          isKeyframe: true,
+          decoderCodec: 'avc1.42002a',
+          h264BitstreamFormat: 'annex-b',
+          decoderDescriptionBase64: null,
+          captureTimestampSource: 'mediaprojection-presentation-timestamp',
+          captureTimestampValid: true,
+          captureSampleAgeMs: 1.5,
+          captureContentStatus: 'complete',
+          freshContent: true,
+          captureShortEdgeActive: 960,
+          captureWidthActive: 960,
+          captureHeightActive: 2134,
+          captureStreamGeneration: 1,
+          h264PipelineEpoch: 1,
+        }),
+        'utf8',
+      )
+      const recordLength = 8 + metaBytes.byteLength + h264Payload.byteLength
+      const record = Buffer.alloc(4 + recordLength)
+      record.writeUInt32BE(recordLength, 0)
+      record.write('P3D1', 4, 'ascii')
+      record.writeUInt32BE(metaBytes.byteLength, 8)
+      metaBytes.copy(record, 12)
+      h264Payload.copy(record, 12 + metaBytes.byteLength)
+      rawSocket.write(record)
+
+      const [ack, relayedFrame] = await Promise.all([
+        rawAckPromise,
+        relayedFramePromise,
+      ])
+      expect(ack.frameId).toBe(99)
+      expect(relayedFrame.metadata).toMatchObject({
+        frameId: 99,
+        captureSource: 'android-mediaprojection',
+        captureTimestampSource: 'mediaprojection-presentation-timestamp',
+        captureTimestampValid: true,
+        decoderCodec: 'avc1.42002a',
+        h264BitstreamFormat: 'annex-b',
+        isKeyframe: true,
+      })
+      expect(Buffer.from(relayedFrame.payload).equals(h264Payload)).toBe(true)
+
+      const loopbackPairing = await fetch(`http://127.0.0.1:${wsPort}/pairing`, {
+        headers: { origin: 'http://127.0.0.1:4317' },
+      })
+      expect(loopbackPairing.status).toBe(200)
+      expect(loopbackPairing.headers.get('access-control-allow-origin')).toBe(
+        'http://127.0.0.1:4317',
+      )
+      const pairingJson = await loopbackPairing.json()
+      expect(pairingJson).toMatchObject({
+        ok: true,
+        bridgePort: wsPort,
+        framePort: rawPort,
+      })
+      expect(Array.isArray(pairingJson.endpoints)).toBe(true)
+
+      const externalOriginPairing = await fetch(`http://127.0.0.1:${wsPort}/pairing`, {
+        headers: { origin: 'https://evil.example' },
+      })
+      expect(externalOriginPairing.status).toBe(200)
+      expect(externalOriginPairing.headers.get('access-control-allow-origin')).toBeNull()
+    } finally {
+      rawSocket?.destroy()
+      for (const ws of sockets) ws.terminate()
+      bridge.kill('SIGTERM')
+    }
   })
 })

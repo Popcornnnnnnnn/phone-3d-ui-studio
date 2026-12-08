@@ -1,6 +1,7 @@
 export const captureSources = Object.freeze([
   'screencapturekit-host',
   'replaykit-broadcast-upload',
+  'android-mediaprojection',
 ])
 
 export function normalizeProducerIdentity(producerSessionId, captureSource) {

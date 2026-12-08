@@ -385,4 +385,62 @@ describe('live render scheduler', () => {
     expect(advances[0].dispatch.latestVideoFrameId).toBe(11)
     expect(environment.animationFrames.size).toBe(1)
   })
+
+  it('reserves the phase credit for video frames after a sustained pose and cadence stream', () => {
+    const environment = new FakeEnvironment()
+    const scheduler = new LiveRenderScheduler('phase', environment)
+    const { advances, root } = createRoot()
+    scheduler.attach(root)
+
+    let currentMs = 0
+    for (; currentMs <= 200; currentMs += 1) {
+      environment.now = currentMs
+      if (currentMs % 16 === 0 && environment.animationFrames.size > 0) {
+        environment.fireNextAnimationFrame()
+      }
+      scheduler.request({
+        cause: 'pose',
+        generation: 1,
+        poseSequence: currentMs,
+      })
+    }
+
+    const countAtLoopEnd = advances.length
+    while (advances.length === countAtLoopEnd) {
+      currentMs += 1
+      environment.now = currentMs
+      scheduler.request({
+        cause: 'pose',
+        generation: 1,
+        poseSequence: currentMs,
+      })
+    }
+    expect(advances.at(-1)?.frameTimestampMs).toBe(currentMs)
+
+    // Queue a rate-limited pose immediately after the pose advance, then
+    // deliver a newly decoded video frame 1 ms after that pose advance.
+    environment.now = currentMs + 0.5
+    scheduler.request({
+      cause: 'pose',
+      generation: 1,
+      poseSequence: currentMs + 1,
+    })
+    const advancesBeforeVideo = advances.length
+    const rateLimitedBeforeVideo = scheduler.snapshot().rateLimitedAttempts
+
+    const videoArrivalMs = currentMs + 1
+    environment.now = videoArrivalMs
+    scheduler.request({ cause: 'video', generation: 1, frameId: 99 })
+
+    expect(advances).toHaveLength(advancesBeforeVideo + 1)
+    expect(advances.at(-1)?.dispatch).toMatchObject({
+      source: 'event',
+      latestVideoFrameId: 99,
+      advanceStartedAtMs: videoArrivalMs,
+    })
+    expect(advances.at(-1)?.dispatch.causes).toContain('video')
+    expect(scheduler.snapshot().rateLimitedAttempts).toBe(
+      rateLimitedBeforeVideo,
+    )
+  })
 })

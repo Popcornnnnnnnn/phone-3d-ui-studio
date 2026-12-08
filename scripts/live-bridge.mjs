@@ -21,6 +21,14 @@ import {
   selectUniqueProducerPair,
 } from './producer-identity.mjs'
 import { selectPhoneProfile } from '../shared/phoneGeometry.mjs'
+import { pairingEndpoints } from '../shared/pairingEndpoints.mjs'
+
+export function loopbackCorsOrigin(originHeader) {
+  if (typeof originHeader !== 'string') return null
+  return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(originHeader)
+    ? originHeader
+    : null
+}
 
 const port = Number.parseInt(process.env.PHONE_BRIDGE_PORT ?? '4319', 10)
 const framePort = Number.parseInt(
@@ -52,10 +60,12 @@ let pendingQualitySnapshot = null
 const pendingFrameMetadata = new Map()
 const frameEnvelopeMagic = Buffer.from('P3D1', 'ascii')
 const frameEnvelopeHeaderBytes = 8
-// At the current 5 Mbps H.264 target, 64 KiB is about 105 ms of user-space
-// backlog. Once a browser reaches this limit, stop forwarding dependent frames
-// and resume only from a fresh keyframe instead of draining seconds of stale UI.
-const maxBrowserVideoBufferedBytes = 64 * 1024
+// At the 15 Mbps H.264 target (IDR keyframes up to ~144 KiB), 256 KiB is about
+// 137 ms of user-space backlog and leaves headroom for a full keyframe plus a
+// small in-flight tail. Once a browser exceeds this limit, stop forwarding
+// dependent frames and resume only from a fresh keyframe instead of draining
+// seconds of stale UI.
+const maxBrowserVideoBufferedBytes = 256 * 1024
 const browserTelemetryFreshnessMs = 2_500
 const browserClockFutureToleranceMs = 250
 const browserLeaseHealthGraceMs = 3_500
@@ -2837,6 +2847,57 @@ const server = http.createServer((request, response) => {
   if (requestURL.pathname === '/health') {
     response.writeHead(200, { 'content-type': 'application/json' })
     response.end(JSON.stringify({ ok: true, ...counts() }))
+    return
+  }
+
+  if (requestURL.pathname === '/pairing') {
+    const corsOrigin = loopbackCorsOrigin(request.headers.origin)
+    const corsHeaders = corsOrigin
+      ? { 'access-control-allow-origin': corsOrigin, vary: 'Origin' }
+      : {}
+    if (!isLoopbackAddress(request.socket.remoteAddress)) {
+      response.writeHead(403, { 'content-type': 'application/json' })
+      response.end(JSON.stringify({ ok: false, error: 'loopback-only' }))
+      return
+    }
+    if (request.method === 'OPTIONS') {
+      response.writeHead(204, {
+        ...corsHeaders,
+        'access-control-allow-methods': 'GET, HEAD, OPTIONS',
+      })
+      response.end()
+      return
+    }
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      response.writeHead(405, { allow: 'GET, HEAD, OPTIONS' })
+      response.end()
+      return
+    }
+    const bridgeAddr = server.address()
+    const rawAddr = rawFrameServer.address()
+    const activeBridgePort =
+      typeof bridgeAddr === 'object' && bridgeAddr ? bridgeAddr.port : port
+    const activeFramePort =
+      typeof rawAddr === 'object' && rawAddr
+        ? rawAddr.port
+        : framePort || activeBridgePort + 1
+    response.writeHead(200, {
+      ...corsHeaders,
+      'content-type': 'application/json',
+      'cache-control': 'no-store',
+    })
+    if (request.method === 'HEAD') {
+      response.end()
+      return
+    }
+    response.end(
+      JSON.stringify({
+        ok: true,
+        bridgePort: activeBridgePort,
+        framePort: activeFramePort,
+        endpoints: pairingEndpoints(activeBridgePort),
+      }),
+    )
     return
   }
 

@@ -53,6 +53,7 @@ function parseCaptureTimestampSource(
     value === 'replaykit-presentation-timestamp-future-tolerated' ||
     value === 'screencapturekit-display-time' ||
     value === 'screencapturekit-presentation-timestamp' ||
+    value === 'mediaprojection-presentation-timestamp' ||
     value === 'callback-fallback'
     ? value
     : null
@@ -60,7 +61,8 @@ function parseCaptureTimestampSource(
 
 function parseCaptureSource(value: unknown): CaptureSource | null {
   return value === 'screencapturekit-host' ||
-    value === 'replaykit-broadcast-upload'
+    value === 'replaykit-broadcast-upload' ||
+    value === 'android-mediaprojection'
     ? value
     : null
 }
@@ -77,7 +79,8 @@ function captureTimestampMeasurementIsValid(
   if (
     source === 'replaykit-presentation-timestamp' ||
     source === 'screencapturekit-display-time' ||
-    source === 'screencapturekit-presentation-timestamp'
+    source === 'screencapturekit-presentation-timestamp' ||
+    source === 'mediaprojection-presentation-timestamp'
   ) {
     return sampleAgeMs >= 0 && sampleAgeMs <= 1_000
   }
@@ -149,13 +152,7 @@ function parseFrameMetadata(
     !isOptionalFiniteNumber(metadata.clockRttMs) ||
     (metadata.captureTimestampSource !== undefined &&
       metadata.captureTimestampSource !== null &&
-      metadata.captureTimestampSource !== 'replaykit-presentation-timestamp' &&
-      metadata.captureTimestampSource !==
-        'replaykit-presentation-timestamp-future-tolerated' &&
-      metadata.captureTimestampSource !== 'screencapturekit-display-time' &&
-      metadata.captureTimestampSource !==
-        'screencapturekit-presentation-timestamp' &&
-      metadata.captureTimestampSource !== 'callback-fallback') ||
+      captureTimestampSource === null) ||
     (metadata.captureTimestampValid !== undefined &&
       metadata.captureTimestampValid !== null &&
       typeof metadata.captureTimestampValid !== 'boolean') ||

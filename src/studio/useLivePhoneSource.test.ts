@@ -10,6 +10,7 @@ import {
   commitStateIfChanged,
   currentTextureUploadFrameId,
   decodeH264DecoderDescription,
+  DEFAULT_LIVE_POSE_PRESENTATION_MODE,
   h264DecoderBacklogResetReason,
   h264DecoderBacklogPolicy,
   h264DecoderConfigurationKey,
@@ -21,6 +22,7 @@ import {
   recordH264DecoderReset,
   screenStreamIsStale,
   sendH264FormatAfterReceiverStatus,
+  shouldRequestPoseRender,
   worstObservedThermalState,
 } from './useLivePhoneSource'
 import { studioRenderConfigurationFromSearch } from './renderConfiguration'
@@ -662,5 +664,18 @@ describe('desktop session bridge routing', () => {
   it('keeps the browser development default when no endpoint is supplied', () => {
     expect(browserBridgeUrl('browser', 'http://192.168.1.8:5173/', 'test-client'))
       .toBe('ws://192.168.1.8:4319/?role=browser&clientId=test-client')
+  })
+})
+
+describe('live pose presentation defaults and render wakeups', () => {
+  it('defaults Live Mirror pose presentation to ultra mode', () => {
+    expect(DEFAULT_LIVE_POSE_PRESENTATION_MODE).toBe('ultra')
+  })
+
+  it('skips pose render wakeups only when pose is video-aligned', () => {
+    expect(shouldRequestPoseRender('synchronized')).toBe(false)
+    expect(shouldRequestPoseRender('low-latency')).toBe(true)
+    expect(shouldRequestPoseRender('instant')).toBe(true)
+    expect(shouldRequestPoseRender('ultra')).toBe(true)
   })
 })
