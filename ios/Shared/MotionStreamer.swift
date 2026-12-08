@@ -15,6 +15,7 @@ final class MotionStreamer {
     private let socket: LiveSocket
     private let producerSessionId: String
     private let captureSource: String
+    var onAttitudeSample: (([Double]) -> Void)?
     private let configurationLock = NSLock()
     private var requestedHz = MotionStreamer.standardHz
     private var lastMotionTimestamp: TimeInterval?
@@ -40,6 +41,9 @@ final class MotionStreamer {
         ) { [weak self] motion, _ in
             guard let self, let motion else { return }
             let quaternion = motion.attitude.quaternion
+            let attitudeTuple = [quaternion.x, quaternion.y, quaternion.z, quaternion.w]
+            self.onAttitudeSample?(attitudeTuple)
+            guard self.socket.state == .connected else { return }
             let rotationRate = motion.rotationRate
             let sampleIntervalMs = self.lastMotionTimestamp.map {
                 max(0, (motion.timestamp - $0) * 1_000)
@@ -59,7 +63,7 @@ final class MotionStreamer {
                 producerSessionId: self.producerSessionId,
                 captureSource: self.captureSource,
                 timestampMs: sampledAtMs,
-                quaternion: [quaternion.x, quaternion.y, quaternion.z, quaternion.w],
+                quaternion: attitudeTuple,
                 rotationRate: [rotationRate.x, rotationRate.y, rotationRate.z],
                 requestedHz: requestedHz,
                 sampleIntervalMs: sampleIntervalMs,

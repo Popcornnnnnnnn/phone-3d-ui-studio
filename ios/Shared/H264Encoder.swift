@@ -522,7 +522,8 @@ final class H264Encoder {
             (frameRate: targetFrameRate, profile: selectedProfile)
         }
         let encodingFrameRate = encoderConfiguration.frameRate
-        let keyframeInterval = Int64(max(1, encodingFrameRate * 2))
+        let keyframeIntervalSeconds = Int(H264KeyframeCadence.maximumKeyframeIntervalSeconds)
+        let keyframeInterval = Int64(max(1, encodingFrameRate * keyframeIntervalSeconds))
         let submissionUptime = ProcessInfo.processInfo.systemUptime
         let forceKeyframe = stateLock.withLock {
             let shouldForce = keyframeCadence.shouldForceKeyframe(
@@ -1026,16 +1027,17 @@ final class H264Encoder {
             diagnosticName: "DataRateLimits"
         )
         if profile == .legacy {
+            let keyframeIntervalSeconds = Int(H264KeyframeCadence.maximumKeyframeIntervalSeconds)
             setCompressionProperty(
                 createdSession,
                 key: kVTCompressionPropertyKey_MaxKeyFrameInterval,
-                value: NSNumber(value: encodingFrameRate * 2),
+                value: NSNumber(value: encodingFrameRate * keyframeIntervalSeconds),
                 diagnosticName: "MaxKeyFrameInterval"
             )
             setCompressionProperty(
                 createdSession,
                 key: kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration,
-                value: NSNumber(value: 2),
+                value: NSNumber(value: keyframeIntervalSeconds),
                 diagnosticName: "MaxKeyFrameIntervalDuration"
             )
         }

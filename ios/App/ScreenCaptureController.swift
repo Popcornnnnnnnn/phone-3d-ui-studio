@@ -294,11 +294,16 @@ final class ScreenCaptureController: NSObject, ObservableObject {
         let lastFrameFreshContent: Bool
     }
 
-    @Published private(set) var captureState: CaptureState = .idle
+    @Published private(set) var captureState: CaptureState = .idle {
+        didSet { updateIdleTimer() }
+    }
     @Published private(set) var socketState: LowLatencyFrameSocket.State = .idle
     @Published private(set) var poseSocketState: LiveSocket.State = .idle
     @Published private(set) var videoRouteDescription = "Waiting for connection"
     @Published private(set) var webRTCState: WebRTCStreamer.State = .idle
+    @Published private(set) var webPlayRoomState: WebPlayRoomStreamer.State = .idle
+    @Published private(set) var webPlayRoomError: String?
+    @Published private(set) var isRoomTargetActive = false
     @Published private(set) var benchmarkRun: BenchmarkRun?
     @Published private(set) var benchmarkStimulusRun: BenchmarkRun?
     @Published private(set) var transportPreparationID: String?
@@ -308,6 +313,7 @@ final class ScreenCaptureController: NSObject, ObservableObject {
     private let socket = LowLatencyFrameSocket()
     private let poseSocket = LiveSocket()
     private let webRTCStreamer = WebRTCStreamer()
+    private let webPlayRoomStreamer = WebPlayRoomStreamer()
     private let producerSessionId = UUID().uuidString.lowercased()
     private let captureSource = "screencapturekit-host"
     private lazy var motion = MotionStreamer(
@@ -392,8 +398,12 @@ final class ScreenCaptureController: NSObject, ObservableObject {
     private var nextH264PipelineEpoch: UInt64 = 0
     private var currentH264PipelineEpoch: UInt64 = 0
     private var frameTransportConfigurationId: String?
-    // Capture-queue snapshots, updated by SwiftUI's main-thread lifecycle.
+    // Main-thread foreground and idle-timer ownership; the diagnostic flag is
+    // mirrored onto captureQueue for telemetry snapshots.
+    private var isAppForeground = false
+    private var idleTimerDisabledByCapture = false
     private var appForegroundForDiagnostics = false
+    private var isWebPlayRoomCapture = false
     private var visibleBenchmarkStimulusID: String?
     private var activeH264DeliveryIdentity: H264PipelineIdentity?
     private let diagnosticLock = NSLock()
@@ -482,6 +492,17 @@ final class ScreenCaptureController: NSObject, ObservableObject {
                 self.scheduleWebRTCReconnect()
             }
         }
+        webPlayRoomStreamer.onStateChange = { [weak self] state, error in
+            guard let self else { return }
+            self.webPlayRoomState = state
+            self.webPlayRoomError = error
+            if state == .replaced, self.captureState.isActive {
+                self.stop { [weak self] stopped in
+                    guard let self, stopped, let error else { return }
+                    self.captureState = .failed(error)
+                }
+            }
+        }
         poseSocket.onStateChange = { [weak self] state in
             guard let self else { return }
             self.poseSocketState = state
@@ -503,6 +524,11 @@ final class ScreenCaptureController: NSObject, ObservableObject {
 
     deinit {
         picker.remove(self)
+        if idleTimerDisabledByCapture {
+            DispatchQueue.main.async {
+                UIApplication.shared.isIdleTimerDisabled = false
+            }
+        }
     }
 
     private func handlePoseControl(_ text: String) {
@@ -649,14 +675,48 @@ final class ScreenCaptureController: NSObject, ObservableObject {
             captureState = .failed("Screen capture is unavailable on this device")
             return
         }
-        guard let bridgeURL = bridgeURL() else {
-            captureState = .failed("Scan the pairing code in the Mac app or enter its address first.")
+        guard let target = PairingTargetStore.current else {
+            captureState = .failed("Scan the pairing code in the Mac app or browser first.")
             return
         }
 
-        connectBridgeServices(to: bridgeURL)
-        motion.start()
-        startDiagnostics()
+        switch target {
+        case let .localBridge(endpoint):
+            let url = endpoint.socketURL(
+                role: "phone",
+                extra: [URLQueryItem(name: "deviceModel", value: Self.hardwareModel)]
+            )
+            isRoomTargetActive = false
+            captureQueue.sync { self.isWebPlayRoomCapture = false }
+            motion.onAttitudeSample = nil
+            webPlayRoomStreamer.disconnect()
+            connectBridgeServices(to: url)
+            motion.start()
+            startDiagnostics()
+        case .webPlayRoom:
+            guard let signalingURL = target.signalingWebSocketURL else {
+                captureState = .failed("Invalid WebPlay room link.")
+                return
+            }
+            isRoomTargetActive = true
+            captureQueue.sync { self.isWebPlayRoomCapture = true }
+            motion.onAttitudeSample = { [weak self] quat in
+                self?.webPlayRoomStreamer.pushPose(quaternion: quat)
+            }
+            let windowScene = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .first
+            let bounds = windowScene?.screen.bounds ?? CGRect(x: 0, y: 0, width: 393, height: 852)
+            let scale = Double(windowScene?.screen.nativeScale ?? 3.0)
+            webPlayRoomStreamer.connect(
+                to: signalingURL,
+                screenWidth: Int(bounds.width.rounded()),
+                screenHeight: Int(bounds.height.rounded()),
+                dpr: scale,
+                modelHint: Self.hardwareModel
+            )
+            motion.start()
+        }
         picker.isActive = true
         captureState = .choosing
         // Apple's iOS full-display capture flow uses the shared picker's
@@ -676,13 +736,17 @@ final class ScreenCaptureController: NSObject, ObservableObject {
         diagnosticTimer?.cancel()
         diagnosticTimer = nil
         picker.isActive = false
+        isRoomTargetActive = false
+        motion.onAttitudeSample = nil
         motion.stop()
         socket.disconnect()
         poseSocket.disconnect()
         webRTCStreamer.disconnect()
+        webPlayRoomStreamer.disconnect()
         nextFrameId = 0
         captureQueue.async { [weak self] in
             guard let self else { return }
+            self.isWebPlayRoomCapture = false
             self.streamOutputIdentities.removeAll(keepingCapacity: true)
             self.activeStreamOutputIdentity = nil
             self.activeStreamObservation = nil
@@ -717,8 +781,24 @@ final class ScreenCaptureController: NSObject, ObservableObject {
     }
 
     func updateAppForeground(_ active: Bool) {
+        isAppForeground = active
+        updateIdleTimer()
         captureQueue.async { [weak self] in self?.appForegroundForDiagnostics = active }
         if !active { finishBenchmark(result: "cancelled") }
+    }
+
+    private func updateIdleTimer() {
+        let shouldDisable = captureState == .streaming && isAppForeground
+        guard shouldDisable != idleTimerDisabledByCapture else { return }
+        idleTimerDisabledByCapture = shouldDisable
+        let apply = {
+            UIApplication.shared.isIdleTimerDisabled = shouldDisable
+        }
+        if Thread.isMainThread {
+            apply()
+        } else {
+            DispatchQueue.main.async(execute: apply)
+        }
     }
 
     func updateBenchmarkStimulusVisibility(id: String, visible: Bool) {
@@ -1823,6 +1903,9 @@ final class ScreenCaptureController: NSObject, ObservableObject {
     }
 
     var videoTransportConnected: Bool {
+        if isRoomTargetActive {
+            return webPlayRoomState == .pairedP2P || webPlayRoomState == .pairedRelay
+        }
         switch streamCodec {
         case .webrtc:
             return webRTCState == .connected
@@ -1996,10 +2079,13 @@ final class ScreenCaptureController: NSObject, ObservableObject {
                         self.h264Encoder.invalidate()
                     }
                     self.captureState = .failed("Capture failed: \(error.localizedDescription)")
+                    self.isRoomTargetActive = false
+                    self.motion.onAttitudeSample = nil
                     self.motion.stop()
                     self.socket.disconnect()
                     self.poseSocket.disconnect()
                     self.webRTCStreamer.disconnect()
+                    self.webPlayRoomStreamer.disconnect()
                 } else {
                     self.captureState = .streaming
                 }
@@ -2109,8 +2195,9 @@ final class ScreenCaptureController: NSObject, ObservableObject {
             lastDisplayTimeStatus = captureTimestamp.displayTimeStatus.rawValue
         }
 
+        let activeCodec: ScreenCodec = isWebPlayRoomCapture ? .webrtc : streamCodec
         let targetFrameRate: Int
-        switch streamCodec {
+        switch activeCodec {
         case .webrtc:
             targetFrameRate = 30
         case .h264:
@@ -2120,7 +2207,7 @@ final class ScreenCaptureController: NSObject, ObservableObject {
         }
         let h264TransportReady: Bool
         let h264EncoderReady: Bool
-        if streamCodec == .h264 {
+        if activeCodec == .h264 {
             h264TransportReady = socket.canAcceptOrderedFrame()
             h264EncoderReady = h264TransportReady
                 ? h264Encoder.canAcceptFrame()
@@ -2135,7 +2222,7 @@ final class ScreenCaptureController: NSObject, ObservableObject {
             targetFramesPerSecond: targetFrameRate,
             downstreamReady: h264TransportReady && h264EncoderReady
         ) else {
-            if streamCodec == .h264 &&
+            if activeCodec == .h264 &&
                 (!h264TransportReady || !h264EncoderReady) {
                 diagnosticLock.withLock {
                     rejectedFrameCount += 1
@@ -2161,7 +2248,7 @@ final class ScreenCaptureController: NSObject, ObservableObject {
         }
         let encodeStartedAtMs = LiveProtocol.timestampMs()
 
-        if streamCodec == .h264 {
+        if activeCodec == .h264 {
             // Downstream capacity was reserved logically before the cadence
             // deadline above. Skipping an input frame preserves the H.264
             // reference chain; encoding and dropping it afterward would force
@@ -2293,7 +2380,7 @@ final class ScreenCaptureController: NSObject, ObservableObject {
         let height = Int(extent.height)
         let orientation = height >= width ? "portrait" : "landscape"
 
-        if streamCodec == .webrtc {
+        if activeCodec == .webrtc {
             let outputDimensions = h264OutputDimensions(
                 width: width,
                 height: height
@@ -2312,10 +2399,17 @@ final class ScreenCaptureController: NSObject, ObservableObject {
             let conversionMs = (
                 ProcessInfo.processInfo.systemUptime - conversionStartedAt
             ) * 1_000
-            webRTCStreamer.push(
-                pixelBuffer: outputPixelBuffer,
-                timestamp: timestamp
-            )
+            if isWebPlayRoomCapture {
+                webPlayRoomStreamer.push(
+                    pixelBuffer: outputPixelBuffer,
+                    timestamp: timestamp
+                )
+            } else {
+                webRTCStreamer.push(
+                    pixelBuffer: outputPixelBuffer,
+                    timestamp: timestamp
+                )
+            }
             diagnosticLock.withLock {
                 submittedFrameCount += 1
                 acceptedFrameCount += 1
@@ -2739,10 +2833,14 @@ extension ScreenCaptureController: SCContentSharingPickerObserver {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             if self.activeStream == nil {
+                self.isRoomTargetActive = false
+                self.motion.onAttitudeSample = nil
                 self.motion.stop()
                 self.socket.disconnect()
                 self.poseSocket.disconnect()
                 self.webRTCStreamer.disconnect()
+                self.webPlayRoomStreamer.disconnect()
+                self.captureQueue.async { self.isWebPlayRoomCapture = false }
                 self.captureState = .idle
             }
         }
@@ -2760,10 +2858,14 @@ extension ScreenCaptureController: SCContentSharingPickerObserver {
 
     func contentSharingPickerStartDidFailWithError(_ error: Error) {
         DispatchQueue.main.async { [weak self] in
+            self?.isRoomTargetActive = false
+            self?.motion.onAttitudeSample = nil
             self?.motion.stop()
             self?.socket.disconnect()
             self?.poseSocket.disconnect()
             self?.webRTCStreamer.disconnect()
+            self?.webPlayRoomStreamer.disconnect()
+            self?.captureQueue.async { self?.isWebPlayRoomCapture = false }
             self?.captureState = .failed("Picker failed: \(error.localizedDescription)")
         }
     }
@@ -2802,15 +2904,19 @@ extension ScreenCaptureController: SCStreamDelegate {
                 self.streamOutputIdentities.removeAll(keepingCapacity: true)
                 self.activeStreamOutputIdentity = nil
                 self.activeStreamObservation = nil
+                self.isWebPlayRoomCapture = false
                 self.advanceH264PipelineBoundary(
                     captureStreamGeneration: nil
                 )
                 self.h264Encoder.invalidate()
             }
+            self.isRoomTargetActive = false
+            self.motion.onAttitudeSample = nil
             self.motion.stop()
             self.socket.disconnect()
             self.poseSocket.disconnect()
             self.webRTCStreamer.disconnect()
+            self.webPlayRoomStreamer.disconnect()
             self.captureState = .failed("Capture stopped: \(error.localizedDescription)")
         }
     }

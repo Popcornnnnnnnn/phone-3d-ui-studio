@@ -6,7 +6,7 @@ struct ContentView: View {
     @State private var inputMode: StudioInputMode = .spatial
     @State private var switchingMode = false
     @State private var modeError: String?
-    @State private var pairedEndpoint = BridgeEndpointStore.current
+    @State private var pairedTarget = PairingTargetStore.current
     @State private var addressDraft = ""
     @State private var showAddressEditor = false
     @State private var showPairingScanner = false
@@ -148,7 +148,7 @@ struct ContentView: View {
                     StudioActionLabel("Scan QR code", systemImage: "qrcode.viewfinder")
                 }.buttonStyle(StudioActionStyle(prominent: true))
                 Button("Enter address manually") {
-                    addressDraft = pairedEndpoint?.url.absoluteString ?? ""
+                    addressDraft = pairedTarget?.displayValue ?? ""
                     showAddressEditor = true
                 }.buttonStyle(StudioActionStyle())
             }
@@ -158,14 +158,11 @@ struct ContentView: View {
             HStack(spacing: 12) {
                 StudioSymbol(name: "laptopcomputer")
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Mac connection").font(.subheadline.weight(.semibold))
+                    Text(isRoomPaired ? "WebPlay Room (P2P)" : "Mac connection").font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
-                    Text(macConnected ? "Connected to Mac" : pairedEndpoint.map { endpoint in
-                        let host = endpoint.url.host ?? "Mac"
-                        return "Saved address · " + host + (endpoint.url.port.map { ":\($0)" } ?? "")
-                    } ?? "Scan a code to pair")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .lineLimit(1).truncationMode(.middle)
+                    Text(pairingSummaryText)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: 0)
                 if macConnected {
@@ -186,8 +183,31 @@ struct ContentView: View {
         }
     }
 
+    private var isRoomPaired: Bool {
+        if case .webPlayRoom = pairedTarget { return true }
+        return false
+    }
+
+    private var pairingSummaryText: String {
+        if macConnected {
+            return isRoomPaired ? "Paired in WebPlay Room" : "Connected to Mac"
+        }
+        switch pairedTarget {
+        case let .webPlayRoom(_, code):
+            return "Saved room · \(WebPlayRoomCodec.formatRoomCode(code))"
+        case let .localBridge(endpoint):
+            let host = endpoint.url.host ?? "Mac"
+            return "Saved address · " + host + (endpoint.url.port.map { ":\($0)" } ?? "")
+        case nil:
+            return "Scan a Room or Mac QR code"
+        }
+    }
+
     private var macConnected: Bool {
-        inputMode == .spatial ? spatial.connection == "Connected" : capture.poseSocketState == .connected
+        if isRoomPaired {
+            return capture.webPlayRoomState == .pairedP2P || capture.webPlayRoomState == .pairedRelay
+        }
+        return inputMode == .spatial ? spatial.connection == "Connected" : capture.poseSocketState == .connected
     }
 
     private var appearanceSettings: some View {
@@ -219,26 +239,26 @@ struct ContentView: View {
     private var addressEditor: some View {
         NavigationStack {
             Form {
-                Section("Mac address") {
-                    TextField("ws://192.168.1.10:4319/", text: $addressDraft)
+                Section("Room code or Mac bridge") {
+                    TextField("ABC-234 or ws://192.168.1.10:4319/", text: $addressDraft)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .keyboardType(.URL)
-                    Text("Copy the address shown in the Mac app. Saving stops the current session; tap Start tracking or Start sharing when ready to connect.")
+                    Text("Enter a 6-character WebPlay Room code (ABC-234), room URL, or Mac bridge address. Saving stops the current session.")
                         .font(.footnote).foregroundStyle(.secondary)
                     if let error = addressValidationError {
                         Text(error).font(.caption).foregroundStyle(.red)
                     }
                 }
             }
-            .navigationTitle("Connect to Mac")
+            .navigationTitle("Pair Phone")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showAddressEditor = false } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        guard let endpoint = try? BridgeEndpoint(addressDraft) else { return }
+                        guard let target = try? PairingTarget.parse(addressDraft) else { return }
                         showAddressEditor = false
-                        saveEndpoint(endpoint)
+                        saveTarget(target)
                     }.disabled(addressValidationError != nil || addressDraft.isEmpty || switchingMode)
                 }
             }
@@ -248,23 +268,34 @@ struct ContentView: View {
 
     private var addressValidationError: String? {
         guard !addressDraft.isEmpty else { return nil }
-        do { _ = try BridgeEndpoint(addressDraft); return nil }
+        do { _ = try PairingTarget.parse(addressDraft); return nil }
         catch { return error.localizedDescription }
     }
 
     private func receivePairingLink(_ value: String) {
-        do { saveEndpoint(try BridgeEndpoint.pairingLink(value)) }
+        do { saveTarget(try PairingTarget.parse(value)) }
         catch { reportPairing(error.localizedDescription, failed: true) }
     }
 
-    private func saveEndpoint(_ endpoint: BridgeEndpoint) {
+    private func saveTarget(_ target: PairingTarget) {
         stopForPairing {
-            BridgeEndpointStore.save(endpoint)
-            pairedEndpoint = endpoint
+            PairingTargetStore.save(target)
+            pairedTarget = target
             showConnectionControls = false
-            reportPairing(inputMode == .spatial
-                ? "Mac saved. Tap Start tracking to connect."
-                : "Mac saved. Tap Start sharing to connect.", failed: false)
+            switch target {
+            case .localBridge:
+                reportPairing(inputMode == .spatial
+                    ? "Mac saved. Tap Start tracking to connect."
+                    : "Mac saved. Tap Start sharing to connect.", failed: false)
+            case .webPlayRoom:
+                if inputMode != .mirroring {
+                    inputMode = .mirroring
+                    capture.setInputEnabled(true)
+                    capture.updateAppForeground(scenePhase == .active)
+                    spatial.updateForeground(false)
+                }
+                reportPairing("Room \(target.formattedRoomCode ?? "") saved. Tap Start sharing to connect WebRTC P2P.", failed: false)
+            }
         }
     }
 
@@ -356,23 +387,30 @@ struct ContentView: View {
             Divider()
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 16) {
-                    StudioValueRow(title: "Motion", value: capture.poseSocketState.rawValue.capitalized)
-                    if capture.streamCodec == .h264 {
-                        StudioValueRow(title: "Video", value: capture.videoRouteDescription)
-                    }
-                    if capture.streamCodec == .webrtc {
-                        StudioValueRow(title: "Video", value: capture.webRTCState.rawValue.capitalized)
-                    }
-                    if capture.captureState == .streaming {
-                        Divider()
-                        Text("15-second benchmark").font(.subheadline.weight(.semibold))
-                        Text("Generates motion to measure streaming performance.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                        Button { capture.startBenchmark() } label: {
-                            StudioActionLabel("Run benchmark", systemImage: "waveform.path.ecg")
+                    if isRoomPaired {
+                        StudioValueRow(title: "Room P2P", value: capture.webPlayRoomState.rawValue)
+                        if let roomError = capture.webPlayRoomError {
+                            Text(roomError).font(.footnote).foregroundStyle(.red)
                         }
-                        .buttonStyle(StudioActionStyle())
-                        .disabled(!capture.videoTransportConnected || capture.benchmarkStimulusRun != nil)
+                    } else {
+                        StudioValueRow(title: "Motion", value: capture.poseSocketState.rawValue.capitalized)
+                        if capture.streamCodec == .h264 {
+                            StudioValueRow(title: "Video", value: capture.videoRouteDescription)
+                        }
+                        if capture.streamCodec == .webrtc {
+                            StudioValueRow(title: "Video", value: capture.webRTCState.rawValue.capitalized)
+                        }
+                        if capture.captureState == .streaming {
+                            Divider()
+                            Text("15-second benchmark").font(.subheadline.weight(.semibold))
+                            Text("Generates motion to measure streaming performance.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                            Button { capture.startBenchmark() } label: {
+                                StudioActionLabel("Run benchmark", systemImage: "waveform.path.ecg")
+                            }
+                            .buttonStyle(StudioActionStyle())
+                            .disabled(!capture.videoTransportConnected || capture.benchmarkStimulusRun != nil)
+                        }
                     }
                 }.padding(.top, 16)
             } label: { Text("Diagnostics").font(.subheadline.weight(.semibold)).foregroundStyle(.primary) }
@@ -391,16 +429,16 @@ struct ContentView: View {
         if case .failed = capture.captureState {
             return "Needs attention"
         }
-        if pairedEndpoint == nil { return "Pair with Mac" }
+        if pairedTarget == nil { return "Pair Phone" }
         if capture.captureState == .streaming,
            capture.videoTransportConnected {
-            return "Live on your Mac"
+            return isRoomPaired ? "Live via Room P2P" : "Live on your Mac"
         }
         if capture.captureState.isActive {
             return "Starting screen sharing"
         }
-        if capture.socketState == .connected {
-            return "Mac connected"
+        if capture.socketState == .connected || capture.webPlayRoomState == .pairedP2P || capture.webPlayRoomState == .pairedRelay {
+            return isRoomPaired ? "Room connected" : "Mac connected"
         }
         return "Ready to share"
     }
@@ -427,14 +465,18 @@ struct ContentView: View {
     }
 
     private var captureCardDetail: String {
-        if pairedEndpoint == nil { return "On your Mac, click Connect iPhone and scan its code here before starting screen sharing." }
+        if pairedTarget == nil { return "Scan the Pair Phone QR code in your browser or Mac app before starting screen sharing." }
         switch capture.captureState {
         case .idle, .failed:
-            return "Choose Full Display in the next screen to mirror your iPhone on your Mac."
+            return isRoomPaired
+                ? "Choose Full Display in the next screen to mirror your iPhone over WebRTC P2P into 3D Studio."
+                : "Choose Full Display in the next screen to mirror your iPhone on your Mac."
         case .choosing:
             return "The stream has not started yet. Select Full Display in the system sheet to continue."
         case .starting:
-            return "The selected display is opening. Video will appear on the Mac when the first frame arrives."
+            return isRoomPaired
+                ? "The selected display is opening. Video will appear in the browser over WebRTC."
+                : "The selected display is opening. Video will appear on the Mac when the first frame arrives."
         case .streaming:
             return "You can leave this app and use your phone normally."
         }

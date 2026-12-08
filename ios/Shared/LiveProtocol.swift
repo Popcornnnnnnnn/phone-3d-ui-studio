@@ -292,10 +292,12 @@ struct H264PresentationTimeline {
 /// Keeps recovery points tied to real elapsed time. ScreenCaptureKit may emit
 /// fewer than one callback per second for static content, so a frame-count-only
 /// GOP can otherwise last several minutes and carry a damaged delta frame
-/// across a full-screen transition.
+/// across a full-screen transition. Thresholds stay above 250-350 ms Wi-Fi
+/// stalls so reliable TCP does not cascade into 144 KB IDR storms, while still
+/// recovering after real screen pauses and explicit request-keyframe commands.
 struct H264KeyframeCadence {
-    static let sparseFrameGapSeconds = 0.250
-    static let maximumKeyframeIntervalSeconds = 2.0
+    static let sparseFrameGapSeconds = 1.0
+    static let maximumKeyframeIntervalSeconds = 8.0
 
     private(set) var lastSubmissionUptime: Double?
     private(set) var lastKeyframeUptime: Double?

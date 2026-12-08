@@ -31,6 +31,8 @@
 		D3C101B005DD46275835205F /* ARKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6B49E2BF20B6A1BC6D5696E6 /* ARKit.framework */; };
 		D53A85A46869A56411F02CC8 /* WorldProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C69DC36A1EFE8D313A13DEB /* WorldProtocol.swift */; };
 		E7A6551E2342C4A9324902B8 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E60EE5D582A053BCB799D50 /* ContentView.swift */; };
+		EA110001EA110001EA110001 /* WebPlayRoomProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB220001EB220001EB220001 /* WebPlayRoomProtocol.swift */; };
+		EA110002EA110002EA110002 /* WebPlayRoomStreamer.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB220002EB220002EB220002 /* WebPlayRoomStreamer.swift */; };
 		EC9FAFF6866864B0019956CE /* WebRTCStreamer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCF2EC134093141873FA2ECF /* WebRTCStreamer.swift */; };
 		F58F94B51DAC9FA974CE3A90 /* SpatialProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B20DF39F650742C14DA705D /* SpatialProtocol.swift */; };
 /* End PBXBuildFile section */
@@ -69,6 +71,8 @@
 		8A820CF1281C9F699937F995 /* CapturePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapturePresentation.swift; sourceTree = "<group>"; };
 		A13F6CF37B105AF283A91A58 /* StreamBenchmarkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamBenchmarkView.swift; sourceTree = "<group>"; };
 		B08641C4AF756711A269B413 /* MotionStreamer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionStreamer.swift; sourceTree = "<group>"; };
+		EB220001EB220001EB220001 /* WebPlayRoomProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPlayRoomProtocol.swift; sourceTree = "<group>"; };
+		EB220002EB220002EB220002 /* WebPlayRoomStreamer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPlayRoomStreamer.swift; sourceTree = "<group>"; };
 		BCF2EC134093141873FA2ECF /* WebRTCStreamer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebRTCStreamer.swift; sourceTree = "<group>"; };
 		D4C0A925189ED56187BD81F6 /* FrameRateGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameRateGate.swift; sourceTree = "<group>"; };
 		E999586A71683D4575373FE2 /* ScreenCaptureController+Simulator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScreenCaptureController+Simulator.swift"; sourceTree = "<group>"; };
@@ -99,6 +103,7 @@
 				2E6443A274B8CE36A8D7CBFE /* LiveSocket.swift */,
 				B08641C4AF756711A269B413 /* MotionStreamer.swift */,
 				0B20DF39F650742C14DA705D /* SpatialProtocol.swift */,
+				EB220001EB220001EB220001 /* WebPlayRoomProtocol.swift */,
 				1C69DC36A1EFE8D313A13DEB /* WorldProtocol.swift */,
 			);
 			path = Shared;
@@ -158,6 +163,7 @@
 				F7EF4BE28A8862CD28B7209F /* SpatialTrackingView.swift */,
 				A13F6CF37B105AF283A91A58 /* StreamBenchmarkView.swift */,
 				34975075B2C850FBFE5A7573 /* StudioUI.swift */,
+				EB220002EB220002EB220002 /* WebPlayRoomStreamer.swift */,
 				BCF2EC134093141873FA2ECF /* WebRTCStreamer.swift */,
 			);
 			path = App;
@@ -291,6 +297,8 @@
 				0E6552521BC0673EB690ADDB /* SpatialTrackingView.swift in Sources */,
 				AC7A7ACEFBD76A5C087BF1F8 /* StreamBenchmarkView.swift in Sources */,
 				8D9FFC17B8FF3548A6B7C147 /* StudioUI.swift in Sources */,
+				EA110001EA110001EA110001 /* WebPlayRoomProtocol.swift in Sources */,
+				EA110002EA110002EA110002 /* WebPlayRoomStreamer.swift in Sources */,
 				EC9FAFF6866864B0019956CE /* WebRTCStreamer.swift in Sources */,
 				D53A85A46869A56411F02CC8 /* WorldProtocol.swift in Sources */,
 			);

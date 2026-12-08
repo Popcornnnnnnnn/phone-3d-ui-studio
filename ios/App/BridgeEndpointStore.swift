@@ -18,3 +18,22 @@ enum BridgeEndpointStore {
         UserDefaults.standard.set(endpoint.url.absoluteString, forKey: key)
     }
 }
+
+enum PairingTargetStore {
+    private static let key = "pairedTargetInput"
+
+    static var current: PairingTarget? {
+        if let saved = UserDefaults.standard.string(forKey: key),
+           let target = try? PairingTarget.parse(saved) {
+            return target
+        }
+        return BridgeEndpointStore.current.map { .localBridge($0) }
+    }
+
+    static func save(_ target: PairingTarget) {
+        UserDefaults.standard.set(target.displayValue, forKey: key)
+        if case let .localBridge(endpoint) = target {
+            BridgeEndpointStore.save(endpoint)
+        }
+    }
+}

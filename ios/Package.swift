@@ -17,7 +17,14 @@ let package = Package(
                 "LiveSocket.swift",
                 "MotionStreamer.swift",
             ],
-            sources: ["FrameRateGate.swift", "LiveProtocol.swift", "SpatialProtocol.swift", "WorldProtocol.swift", "BridgeEndpoint.swift"]
+            sources: [
+                "FrameRateGate.swift",
+                "LiveProtocol.swift",
+                "SpatialProtocol.swift",
+                "WorldProtocol.swift",
+                "BridgeEndpoint.swift",
+                "WebPlayRoomProtocol.swift",
+            ]
         ),
         .testTarget(
             name: "Phone3DClockSyncTests",

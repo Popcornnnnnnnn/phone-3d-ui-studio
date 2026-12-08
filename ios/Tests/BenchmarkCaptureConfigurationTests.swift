@@ -30,19 +30,20 @@ final class BenchmarkCaptureConfigurationTests: XCTestCase {
 
         XCTAssertTrue(cadence.shouldForceKeyframe(at: 10, explicitlyRequested: false))
         XCTAssertFalse(cadence.shouldForceKeyframe(at: 10.016, explicitlyRequested: false))
-        XCTAssertTrue(cadence.shouldForceKeyframe(at: 10.300, explicitlyRequested: false))
+        XCTAssertFalse(cadence.shouldForceKeyframe(at: 10.350, explicitlyRequested: false))
+        XCTAssertTrue(cadence.shouldForceKeyframe(at: 11.350, explicitlyRequested: false))
     }
 
     func testKeyframeCadenceHasARealTimeMaximumDuringContinuousCapture() {
         var cadence = H264KeyframeCadence()
         XCTAssertTrue(cadence.shouldForceKeyframe(at: 20, explicitlyRequested: false))
-        for frame in 1..<120 {
+        for frame in 1..<480 {
             XCTAssertFalse(cadence.shouldForceKeyframe(
                 at: 20 + Double(frame) / 60,
                 explicitlyRequested: false
             ))
         }
-        XCTAssertTrue(cadence.shouldForceKeyframe(at: 22, explicitlyRequested: false))
+        XCTAssertTrue(cadence.shouldForceKeyframe(at: 28, explicitlyRequested: false))
     }
 
     func testKeyframeCadenceHonorsExplicitRecoveryAndClockRegression() {

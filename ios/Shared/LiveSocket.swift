@@ -214,6 +214,7 @@ final class LiveSocket: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
 
             let configuration = URLSessionConfiguration.default
             configuration.timeoutIntervalForRequest = 8
+            configuration.networkServiceType = .responsiveAV
             let session = URLSession(
                 configuration: configuration,
                 delegate: self,
@@ -894,7 +895,7 @@ final class LowLatencyFrameSocket: @unchecked Sendable {
     private var activeFrameId: Int64?
     private var frameWindow = BoundedFrameWindow()
     private var frameTrace = FrameTransportTrace()
-    private var requestedRoute: FrameRoutePolicy = .wifiOnly
+    private var requestedRoute: FrameRoutePolicy = .wiredPreferred
     private var lastFrameAckMs: Double?
     private var maxFrameAckMs = 0.0
     private var frameAckCount: Int64 = 0
@@ -1000,6 +1001,7 @@ final class LowLatencyFrameSocket: @unchecked Sendable {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         let parameters = NWParameters(tls: nil, tcp: tcp)
+        parameters.serviceClass = .interactiveVideo
         if requestedRoute == .wifiOnly {
             parameters.requiredInterfaceType = .wifi
         } else if requireWiredEthernet {
