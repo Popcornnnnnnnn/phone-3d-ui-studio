@@ -14,6 +14,7 @@ export interface SharedRoomController {
   status: RoomConnectionStatus
   paired: boolean
   peerDevice: WebDeviceMessage | null
+  remoteVideoStream: MediaStream | null
   peerPoseRef: RefObject<Quat | null>
   peerTiltRef: RefObject<{ x: number; y: number }>
   sendWorldSnapshot: (snapshot: Omit<WebWorldSnapshot, 'type' | 'seq'>) => void
@@ -25,6 +26,7 @@ export function useSharedRoom(enabled: boolean): SharedRoomController {
   const [roomCode, setRoomCode] = useState(() => generateRoomCode())
   const [status, setStatus] = useState<RoomConnectionStatus>('idle')
   const [peerDevice, setPeerDevice] = useState<WebDeviceMessage | null>(null)
+  const [remoteVideoStream, setRemoteVideoStream] = useState<MediaStream | null>(null)
   const peerPoseRef = useRef<Quat | null>(null)
   const peerTiltRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
   const listenersRef = useRef(new Set<(msg: WebPlayGameMessage) => void>())
@@ -50,7 +52,11 @@ export function useSharedRoom(enabled: boolean): SharedRoomController {
           peerPoseRef.current = null
           peerTiltRef.current = { x: 0, y: 0 }
           setPeerDevice(null)
+          setRemoteVideoStream(null)
         }
+      },
+      onRemoteVideoStream: (stream) => {
+        setRemoteVideoStream(stream)
       },
       onMessage: (msg) => {
         if (msg.type === 'web-pose') {
@@ -99,6 +105,7 @@ export function useSharedRoom(enabled: boolean): SharedRoomController {
   const regenerateRoom = useCallback(() => {
     peerPoseRef.current = null
     setPeerDevice(null)
+    setRemoteVideoStream(null)
     setRoomCode(generateRoomCode())
   }, [])
 
@@ -108,6 +115,7 @@ export function useSharedRoom(enabled: boolean): SharedRoomController {
     status: effectiveStatus,
     paired: effectiveStatus === 'paired-relay' || effectiveStatus === 'paired-p2p',
     peerDevice: enabled ? peerDevice : null,
+    remoteVideoStream: enabled ? remoteVideoStream : null,
     peerPoseRef,
     peerTiltRef,
     sendWorldSnapshot,

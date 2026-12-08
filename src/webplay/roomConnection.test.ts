@@ -3,12 +3,18 @@ import { generateRoomCode, normalizeRoomCode, formatRoomCode, parseWebPlayMessag
 import { RoomConnection, type RoomConnectionStatus } from './roomConnection'
 
 class FakeDataChannel {
+  readonly label: string
+  readonly options?: RTCDataChannelInit
   readyState: RTCDataChannelState = 'connecting'
   bufferedAmount = 0
   sent: string[] = []
   onopen: (() => void) | null = null
   onclose: (() => void) | null = null
   onmessage: ((ev: { data: string }) => void) | null = null
+  constructor(label = 'phone3d', options?: RTCDataChannelInit) {
+    this.label = label
+    this.options = options
+  }
   send(data: string) { this.sent.push(data) }
   close() { this.readyState = 'closed'; this.onclose?.() }
   open() { this.readyState = 'open'; this.onopen?.() }
@@ -81,7 +87,7 @@ describe('webPlayProtocol and RoomConnection', () => {
     const statuses: RoomConnectionStatus[] = []
     const received: unknown[] = []
     let socketInstance: FakeWebSocket | null = null
-    let dcInstance: FakeDataChannel | null = null
+    const channels = new Map<string, FakeDataChannel>()
 
     function MockWS() {
       const ws = new FakeWebSocket()
@@ -92,9 +98,10 @@ describe('webPlayProtocol and RoomConnection', () => {
       onicecandidate: unknown = null
       onconnectionstatechange: unknown = null
       ondatachannel: unknown = null
-      createDataChannel() {
-        dcInstance = new FakeDataChannel()
-        return dcInstance
+      createDataChannel(label: string, options?: RTCDataChannelInit) {
+        const dc = new FakeDataChannel(label, options)
+        channels.set(label, dc)
+        return dc
       }
       async createOffer() { return { type: 'offer' as const, sdp: 'v=0\r\n' } }
       async setLocalDescription() {}
@@ -120,19 +127,20 @@ describe('webPlayProtocol and RoomConnection', () => {
 
     socketInstance!.emitJson({ type: 'peer-joined', role: 'phone' })
     expect(conn.getStatus()).toBe('paired-relay')
-    await vi.waitFor(() => expect(dcInstance).not.toBeNull())
+    await vi.waitFor(() => expect(channels.get('phone3d')).toBeDefined())
+    const dcInstance = channels.get('phone3d')!
 
     // Before DataChannel opens, messages travel over WebSocket relay.
     conn.send({ type: 'web-action', action: 'add-ball' })
     expect(socketInstance!.sent.some((s) => s.includes('add-ball'))).toBe(true)
 
     // Once DataChannel opens, messages switch to DataChannel.
-    dcInstance!.open()
+    dcInstance.open()
     expect(conn.getStatus()).toBe('paired-p2p')
     conn.send({ type: 'web-action', action: 'toss' })
-    expect(dcInstance!.sent.some((s) => s.includes('toss'))).toBe(true)
+    expect(dcInstance.sent.some((s) => s.includes('toss'))).toBe(true)
 
-    dcInstance!.onmessage?.({ data: JSON.stringify({ type: 'web-action', action: 'recenter' }) })
+    dcInstance.onmessage?.({ data: JSON.stringify({ type: 'web-action', action: 'recenter' }) })
     expect(received).toHaveLength(1)
     expect(statuses).toEqual(['connecting', 'waiting-peer', 'paired-relay', 'paired-p2p'])
     conn.close()
@@ -394,6 +402,96 @@ describe('webPlayProtocol and RoomConnection', () => {
     resolveRemoteDesc()
     await vi.waitFor(() => expect(addedCandidates).toEqual([cand1, cand2]))
     await vi.waitFor(() => expect(sockets[1].sent.some((s) => s.includes('rtc-answer'))).toBe(true))
+    conn.close()
+  })
+
+  it('routes droppable pose updates over unordered phone3d-pose channel and cleans up remote video track on teardown', async () => {
+    const streams: Array<MediaStream | null> = []
+    let socketInstance: FakeWebSocket | null = null
+    const transceivers: Array<{ kind: string; init?: RTCRtpTransceiverInit }> = []
+    const createdChannels: FakeDataChannel[] = []
+    let activePc: MockVideoPC | null = null
+
+    function MockWS() {
+      socketInstance = new FakeWebSocket()
+      return socketInstance
+    }
+
+    class MockVideoPC {
+      onicecandidate: unknown = null
+      onconnectionstatechange: unknown = null
+      ondatachannel: unknown = null
+      ontrack: ((ev: { track: { kind: string; onended: (() => void) | null }; streams?: MediaStream[]; receiver?: Record<string, unknown> }) => void) | null = null
+      addTransceiver(kind: string, init?: RTCRtpTransceiverInit) {
+        transceivers.push({ kind, init })
+      }
+      createDataChannel(label: string, options?: RTCDataChannelInit) {
+        const dc = new FakeDataChannel(label, options)
+        createdChannels.push(dc)
+        return dc
+      }
+      async createOffer() { return { type: 'offer' as const, sdp: 'v=0\r\n' } }
+      async setLocalDescription() {}
+      async setRemoteDescription() {}
+      async addIceCandidate() {}
+      close() {}
+      emitRemoteVideoTrack(fakeStream: MediaStream) {
+        const track = { kind: 'video', onended: null as (() => void) | null }
+        const receiver = { playoutDelayHint: 0.2, jitterBufferTarget: 50 }
+        this.ontrack?.({ track, streams: [fakeStream], receiver })
+        return { track, receiver }
+      }
+    }
+
+    function MockPCCtor() {
+      activePc = new MockVideoPC()
+      return activePc
+    }
+
+    const conn = new RoomConnection({
+      roomCode: 'ABCDEF',
+      role: 'desktop',
+      signalingOrigin: 'https://example.com',
+      onRemoteVideoStream: (stream) => streams.push(stream),
+      WebSocketCtor: MockWS as unknown as typeof WebSocket,
+      RTCPeerConnectionCtor: MockPCCtor as unknown as typeof RTCPeerConnection,
+    })
+
+    conn.connect()
+    socketInstance!.emitOpen()
+    socketInstance!.emitJson({ type: 'room-joined', roomCode: 'ABCDEF', role: 'desktop', peerConnected: true })
+
+    await vi.waitFor(() => expect(createdChannels).toHaveLength(2))
+    expect(transceivers).toEqual([{ kind: 'video', init: { direction: 'recvonly' } }])
+
+    const reliable = createdChannels.find((c) => c.label === 'phone3d')!
+    const unreliable = createdChannels.find((c) => c.label === 'phone3d-pose')!
+    expect(reliable.options).toEqual({ ordered: true })
+    expect(unreliable.options).toEqual({ ordered: false, maxRetransmits: 0 })
+
+    // Backward-compatible fallback: before phone3d-pose opens, droppable falls back cleanly when reliable is open.
+    reliable.open()
+    conn.send({ type: 'web-pose', seq: 1, sentAtMs: 100, quaternion: [0, 0, 0, 1] }, { droppable: true })
+    expect(reliable.sent).toHaveLength(1)
+
+    // Once phone3d-pose is open, droppable prefers phone3d-pose while reliable sends stay on phone3d.
+    unreliable.open()
+    conn.send({ type: 'web-pose', seq: 2, sentAtMs: 116, quaternion: [0, 0, 0, 1] }, { droppable: true })
+    conn.send({ type: 'web-action', action: 'toss' })
+    expect(unreliable.sent).toHaveLength(1)
+    expect(reliable.sent).toHaveLength(2)
+
+    // Remote video track emission sets receiver low-latency hints and clears on peer-left.
+    const fakeStream = { id: 'remote-screen' } as unknown as MediaStream
+    const emitted = activePc!.emitRemoteVideoTrack(fakeStream)
+    expect(emitted.receiver.playoutDelayHint).toBe(0)
+    expect(emitted.receiver.jitterBufferTarget).toBe(0)
+    expect(streams).toEqual([fakeStream])
+
+    socketInstance!.emitJson({ type: 'peer-left', role: 'phone' })
+    expect(reliable.readyState).toBe('closed')
+    expect(unreliable.readyState).toBe('closed')
+    expect(streams).toEqual([fakeStream, null])
     conn.close()
   })
 })

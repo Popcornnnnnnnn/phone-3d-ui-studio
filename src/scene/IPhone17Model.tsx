@@ -15,7 +15,10 @@ import { createRoundedRectangleGeometry, createRoundedRectangleShape } from '../
 import { useLocalAssetAvailability } from '../model/useLocalAssetAvailability'
 import type { PoseSample } from '../studio/contracts'
 import type { QuaternionTuple } from '../studio/liveProtocol'
-import type { PoseRenderMeasurementSample } from '../studio/liveMeasurement'
+import {
+  highResolutionEpochNowMs,
+  type PoseRenderMeasurementSample,
+} from '../studio/liveMeasurement'
 import {
   MAX_POSE_PREDICTION_MS,
   posePredictionHorizonMs,
@@ -50,6 +53,7 @@ interface IPhone17ModelProps {
   view: ReviewView
   orientation: ScreenOrientation
   screenMedia: ScreenMedia | null
+  webEmbedUrl?: string | null
   profile?: PhoneProfile
   finishId?: PhoneFinishId
   livePoseRef?: RefObject<PoseSample | null>
@@ -378,6 +382,7 @@ export function IPhone17Model({
   view,
   orientation,
   screenMedia,
+  webEmbedUrl = null,
   profile = DEFAULT_PHONE_PROFILE,
   finishId = DEFAULT_PHONE_FINISH_ID,
   livePoseRef,
@@ -400,7 +405,7 @@ export function IPhone17Model({
     let predictionMs: number | null = null
     let sampleAgeMs: number | null = null
     let angularSpeedDegreesPerSecond: number | null = null
-    const renderedAtMs = Date.now()
+    const renderedAtMs = highResolutionEpochNowMs()
     renderDiagnostics.current.elapsedSeconds += delta
     renderDiagnostics.current.frames += 1
 
@@ -463,13 +468,16 @@ export function IPhone17Model({
           targetQuaternion.current,
           1 - Math.exp(-delta * livePoseSmoothingRate),
         )
+        group.current.position.y +=
+          (groundedTabletopPhoneCenterY(group.current.quaternion) -
+            group.current.position.y) *
+          (1 - Math.exp(-delta * 12))
       } else {
         group.current.quaternion.copy(targetQuaternion.current)
+        group.current.position.y = groundedTabletopPhoneCenterY(
+          group.current.quaternion,
+        )
       }
-      group.current.position.y +=
-        (groundedTabletopPhoneCenterY(group.current.quaternion) -
-          group.current.position.y) *
-        (1 - Math.exp(-delta * 12))
       publishRenderedPose()
       onPoseRenderSample?.({
         renderedAtMs,
@@ -558,6 +566,7 @@ export function IPhone17Model({
           <ScreenSurface
             media={screenMedia}
             orientation={orientation}
+            webEmbedUrl={webEmbedUrl}
             displayWidth={fittedDisplayWidth}
             displayHeight={fittedDisplayHeight}
             cornerRadius={screenCornerRadius}
@@ -573,6 +582,7 @@ export function IPhone17Model({
           <ScreenSurface
             media={screenMedia}
             orientation={orientation}
+            webEmbedUrl={webEmbedUrl}
             useImportedGeometry
           />
           <DynamicIslandSurface />
@@ -582,7 +592,7 @@ export function IPhone17Model({
           fallback={
             <>
               <ProceduralIPhone17Shell />
-              <ScreenSurface media={screenMedia} orientation={orientation} />
+              <ScreenSurface media={screenMedia} orientation={orientation} webEmbedUrl={webEmbedUrl} />
               <DynamicIslandSurface />
             </>
           }
@@ -602,6 +612,7 @@ export function IPhone17Model({
             <ScreenSurface
               media={screenMedia}
               orientation={orientation}
+              webEmbedUrl={webEmbedUrl}
               displayWidth={fittedDisplayWidth}
               displayHeight={fittedDisplayHeight}
               cornerRadius={screenCornerRadius}
@@ -616,7 +627,7 @@ export function IPhone17Model({
       ) : (
         <>
           <ProceduralIPhone17Shell />
-          <ScreenSurface media={screenMedia} orientation={orientation} />
+          <ScreenSurface media={screenMedia} orientation={orientation} webEmbedUrl={webEmbedUrl} />
           <DynamicIslandSurface />
         </>
       )}

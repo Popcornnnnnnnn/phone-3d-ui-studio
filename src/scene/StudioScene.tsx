@@ -51,6 +51,7 @@ interface StudioSceneProps {
   view: ReviewView
   orientation: ScreenOrientation
   screenMedia: ScreenMedia | null
+  webEmbedUrl?: string | null
   profile?: PhoneProfile
   finishId?: PhoneFinishId
   livePoseRef?: RefObject<PoseSample | null>
@@ -390,6 +391,7 @@ export function StudioScene({
   view,
   orientation,
   screenMedia,
+  webEmbedUrl = null,
   profile,
   finishId,
   livePoseRef,
@@ -533,6 +535,7 @@ export function StudioScene({
         view={view}
         orientation={orientation}
         screenMedia={screenMedia}
+        webEmbedUrl={webEmbedUrl}
         profile={profile}
         finishId={finishId}
         livePoseRef={livePoseRef}

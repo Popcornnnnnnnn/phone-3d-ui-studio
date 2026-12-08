@@ -15,6 +15,10 @@ import { MARBLE_GEOMETRY } from '../shared/marbleMath.mjs'
 import { SPATIAL_START } from '../shared/spatialMath.mjs'
 import { DEMO_SCREENS } from './studio/demoScreens'
 import { useDemoScreen } from './studio/useDemoScreen'
+import { useDisplayCaptureSource } from './studio/useDisplayCaptureSource'
+import { LocalBridgePairControl } from './studio/LocalBridgePairControl'
+import { normalizeWebEmbedUrl } from './studio/webEmbedUrl'
+import { useRoomVideoMedia } from './webplay/useRoomVideoMedia'
 import { usePhoneAppearance } from './model/usePhoneAppearance'
 import type { ReviewView, ScreenOrientation } from './model/iphone17'
 import { StudioScene } from './scene/StudioScene'
@@ -32,7 +36,7 @@ import { studioRenderConfigurationFromSearch } from './studio/renderConfiguratio
 import { useLivePhoneSource } from './studio/useLivePhoneSource'
 import { useLocalVideoSource } from './studio/useLocalVideoSource'
 
-type ScreenSourceMode = 'demo' | 'local' | 'live'
+type ScreenSourceMode = 'demo' | 'local' | 'capture' | 'embed' | 'live'
 type WebWorkspaceTab = 'webplay' | 'showcase' | 'local'
 
 function formatLatency(value: number | null) {
@@ -239,6 +243,9 @@ function MirroringApp({
   const [cameraResetRevision, setCameraResetRevision] = useState(0)
   const [orientation, setOrientation] = useState<ScreenOrientation>('portrait')
   const [sourceMode, setSourceMode] = useState<ScreenSourceMode>(defaultSourceMode)
+  const [embedDraft, setEmbedDraft] = useState('')
+  const [embedUrl, setEmbedUrl] = useState<string | null>(null)
+  const [embedError, setEmbedError] = useState<string | null>(null)
   const [renderedPose, setRenderedPose] = useState<QuaternionTuple | null>(null)
   const [renderConfiguration] = useState(() =>
     studioRenderConfigurationFromSearch(
@@ -253,10 +260,22 @@ function MirroringApp({
     ),
   )
   const preset = useMemo(() => findStudioPreset(presetId), [presetId])
+  const showBrowserBridgePairing = document.documentElement.dataset.desktop !== 'true'
   const appearance = usePhoneAppearance()
   const { applyRemoteDevice, applyBridgeDeviceProfile } = appearance
   const demoScreen = useDemoScreen(active && sourceMode === 'demo', sharedRoom)
   const localVideo = useLocalVideoSource(active && sourceMode === 'local')
+  const displayCapture = useDisplayCaptureSource(active && sourceMode === 'capture')
+  const captureVideo = useRoomVideoMedia(
+    displayCapture.stream,
+    liveRenderScheduler,
+    'Shared Tab / Window',
+  )
+  const roomVideo = useRoomVideoMedia(
+    sourceMode !== 'live' ? (sharedRoom?.remoteVideoStream ?? null) : null,
+    liveRenderScheduler,
+    'Paired Live Screen',
+  )
   const livePhone = useLivePhoneSource(renderConfiguration, liveRenderScheduler, active && sourceMode === 'live')
 
   const peerDevice = sharedRoom?.peerDevice ?? null
@@ -286,9 +305,16 @@ function MirroringApp({
           timestampMs: Date.now(),
           quaternion: msg.quaternion,
         }
+        liveRenderScheduler.request({
+          cause: 'pose',
+          generation: liveRenderScheduler.generation,
+          poseSequence: msg.seq,
+        })
       }
     })
-  }, [active, sharedRoom, sourceMode])
+  }, [active, liveRenderScheduler, sharedRoom, sourceMode])
+
+  const pairedVideoActive = sourceMode !== 'live' && roomVideo.media !== null
 
   useEffect(() => {
     if (!active || sourceMode === 'live' || !sharedRoom?.paired) return
@@ -303,29 +329,70 @@ function MirroringApp({
         region: 'tray',
         geometry: MARBLE_GEOMETRY,
         mode: 'showcase',
-        activeScreenId: sourceMode === 'demo' ? demoScreen.demoState.screenId : 'local-video',
+        activeScreenId: pairedVideoActive
+          ? 'paired-video'
+          : sourceMode === 'demo'
+            ? demoScreen.demoState.screenId
+            : sourceMode === 'capture'
+              ? 'display-capture'
+              : sourceMode === 'embed'
+                ? 'web-embed'
+                : 'local-video',
       })
     }
     sendShowcaseSnapshot()
     const timer = setInterval(sendShowcaseSnapshot, 250)
     return () => clearInterval(timer)
-  }, [active, demoScreen.demoState.screenId, sharedRoom, sourceMode])
+  }, [active, demoScreen.demoState.screenId, pairedVideoActive, sharedRoom, sourceMode])
 
-  const screenMedia = sourceMode === 'demo' ? demoScreen.media : sourceMode === 'live' ? livePhone.media : localVideo.media
-  const sourceReady = screenMedia !== null
+  const screenMedia = pairedVideoActive
+    ? roomVideo.media
+    : sourceMode === 'demo'
+      ? demoScreen.media
+      : sourceMode === 'local'
+        ? localVideo.media
+        : sourceMode === 'capture'
+          ? captureVideo.media
+          : sourceMode === 'live'
+            ? livePhone.media
+            : null
+  const activeWebEmbedUrl = !pairedVideoActive && sourceMode === 'embed' ? embedUrl : null
+  const sourceReady = pairedVideoActive || screenMedia !== null || activeWebEmbedUrl !== null
   const webPairedPose = sourceMode !== 'live' && Boolean(sharedRoom?.paired)
-  const sourceStatus =
-    sourceMode === 'demo'
+  const sourceStatus = pairedVideoActive
+    ? 'Paired Live Screen · P2P'
+    : sourceMode === 'demo'
       ? webPairedPose ? 'Paired phone tilt active' : 'Interactive demo'
       : sourceMode === 'live' && livePhone.screenStale
         ? 'stale'
         : sourceMode === 'live'
           ? livePhone.status
-          : localVideo.status
+          : sourceMode === 'capture'
+            ? displayCapture.status
+            : sourceMode === 'embed'
+              ? (activeWebEmbedUrl ? 'Embedded preview active' : 'idle')
+              : localVideo.status
   const sourceError =
-    sourceMode === 'live' ? livePhone.error : sourceMode === 'local' ? localVideo.error : null
-  const activeOrientation =
-    sourceMode === 'live' ? livePhone.orientation : sourceMode === 'demo' ? 'portrait' : orientation
+    sourceMode === 'live'
+      ? livePhone.error
+      : sourceMode === 'local'
+        ? localVideo.error
+        : sourceMode === 'capture'
+          ? displayCapture.error
+          : sourceMode === 'embed'
+            ? embedError
+            : null
+  const activeOrientation = pairedVideoActive
+    ? roomVideo.orientation
+    : sourceMode === 'live'
+      ? livePhone.orientation
+      : sourceMode === 'capture'
+        ? captureVideo.media
+          ? captureVideo.orientation
+          : orientation
+        : sourceMode === 'demo'
+          ? 'portrait'
+          : orientation
   const poseAccuracy =
     sourceMode === 'live' && livePhone.poseDiagnostics && renderedPose
       ? buildPoseAccuracySnapshot(
@@ -349,6 +416,7 @@ function MirroringApp({
             view={view}
             orientation={activeOrientation}
             screenMedia={screenMedia}
+            webEmbedUrl={activeWebEmbedUrl}
             profile={appearance.profile}
             finishId={appearance.finishId}
             livePoseRef={
@@ -366,7 +434,9 @@ function MirroringApp({
             livePoseSmoothingRate={
               sourceMode === 'live'
                 ? POSE_SMOOTHING_RATE[livePhone.posePresentationMode]
-                : 24
+                : webPairedPose
+                  ? 48
+                  : 24
             }
             onRenderedPoseChange={
               sourceMode === 'live' ? setRenderedPose : undefined
@@ -392,12 +462,18 @@ function MirroringApp({
             renderConfiguration={renderConfiguration}
             useTabletopStandard={sourceMode === 'live' || webPairedPose}
           />
-          <WorkspaceStatus live={sourceMode === 'demo' || webPairedPose || (sourceReady && !livePhone.screenStale)}>
-            {sourceMode === 'demo'
-              ? webPairedPose ? 'Phone Paired · Demo' : 'Interactive Demo'
-              : sourceMode === 'local'
-                ? webPairedPose ? 'Phone Paired · Local video' : sourceReady ? 'Local video' : 'Preview'
-                : livePhone.screenStale ? 'Screen paused' : sourceReady ? 'Live screen' : 'Preview'}
+          <WorkspaceStatus live={sourceMode === 'demo' || webPairedPose || (sourceReady && (sourceMode !== 'live' || !livePhone.screenStale))}>
+            {pairedVideoActive
+              ? 'Phone Paired · Live screen'
+              : sourceMode === 'demo'
+                ? webPairedPose ? 'Phone Paired · Demo' : 'Interactive Demo'
+                : sourceMode === 'local'
+                  ? webPairedPose ? 'Phone Paired · Local video' : sourceReady ? 'Local video' : 'Preview'
+                  : sourceMode === 'capture'
+                    ? webPairedPose ? 'Phone Paired · Shared Tab' : sourceReady ? 'Shared Tab' : 'Preview'
+                    : sourceMode === 'embed'
+                      ? webPairedPose ? 'Phone Paired · Web / Figma' : sourceReady ? 'Web / Figma' : 'Preview'
+                      : livePhone.screenStale ? 'Screen paused' : sourceReady ? 'Live screen' : 'Preview'}
           </WorkspaceStatus>
           {sharedRoom && (
             <div className="studio-viewport-actions">
@@ -406,20 +482,39 @@ function MirroringApp({
           )}
         </SpatialViewport>
         <WorkspaceInspector title="3D Studio" description="Catch live phone movement and screen feeds, preview interactive UIs, or play a local recording.">
-          {sourceMode === 'live' && !livePhone.stats.phones && <WorkspaceConnection description="Pair your iPhone, then start screen sharing in the iPhone app." />}
+          {sourceMode === 'live' && !livePhone.stats.phones && (
+            <WorkspaceConnection description="Pair your iPhone or Android app, then start screen sharing." />
+          )}
+          {sourceMode === 'live' && showBrowserBridgePairing && <LocalBridgePairControl />}
+          {sourceMode === 'live' &&
+            livePhone.poseReady &&
+            livePhone.stats.poseArrivalGapP95Ms !== null &&
+            livePhone.stats.poseArrivalGapP95Ms >= 65 && (
+              <p className="workspace-notice" role="status">
+                Periodic Wi-Fi stalls detected (pose p95 {Math.round(livePhone.stats.poseArrivalGapP95Ms)} ms) — likely macOS AirDrop/AWDL channel hopping. Use a USB cable or pause AirDrop / Universal Control for smoother 60 fps motion.
+              </p>
+            )}
           <section className="workspace-section">
             <h2>Screen source</h2>
             {sourceReady && <p className="workspace-notice">{sourceStatus}</p>}
-            <div className="view-switcher three-column" role="group" aria-label="Screen source mode" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+            <div className="view-switcher" role="group" aria-label="Screen source mode" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(78px, 1fr))' }}>
               {([
                 ['demo', 'Demo UI'],
                 ['local', 'Local MP4'],
-                ['live', 'Local iPhone'],
+                ['capture', 'Tab / Window'],
+                ['embed', 'Web / Figma'],
+                ['live', 'Local Phone'],
               ] as const).map(([item, label]) => (
                 <button
                   className={item === sourceMode ? 'view-button active' : 'view-button'}
                   key={item}
                   type="button"
+                  disabled={pairedVideoActive && item !== 'live'}
+                  title={
+                    pairedVideoActive && item !== 'live'
+                      ? 'Stop sharing from the paired phone to switch screen source'
+                      : undefined
+                  }
                   aria-pressed={item === sourceMode}
                   onClick={() => setSourceMode(item)}
                 >
@@ -427,7 +522,12 @@ function MirroringApp({
                 </button>
               ))}
             </div>
-            {sourceMode === 'demo' && (
+            {pairedVideoActive && (
+              <p className="source-description">
+                Receiving live full-screen video and pose directly over WebRTC P2P from your paired companion app. Stop sharing on your phone to switch screen sources.
+              </p>
+            )}
+            {!pairedVideoActive && sourceMode === 'demo' && (
               <>
                 <div className="webplay-demo-grid" role="group" aria-label="Demo screen presets">
                   {DEMO_SCREENS.map((scr) => (
@@ -479,7 +579,100 @@ function MirroringApp({
                 </p>
               </>
             )}
-            {sourceMode === 'local' ? (
+            {!pairedVideoActive && sourceMode === 'capture' && (
+              <>
+                <div className="source-actions">
+                  <button
+                    className="wide-button"
+                    type="button"
+                    onClick={
+                      displayCapture.status === 'capturing'
+                        ? displayCapture.stopCapture
+                        : () => void displayCapture.startCapture()
+                    }
+                  >
+                    {displayCapture.status === 'capturing'
+                      ? 'Stop sharing tab / window'
+                      : 'Share tab or window'}
+                  </button>
+                </div>
+                <p className="source-description">
+                  Captures any Figma prototype, localhost app, or Simulator window onto the real 3D WebGL screen.
+                </p>
+              </>
+            )}
+            {!pairedVideoActive && sourceMode === 'embed' && (
+              <>
+                <form
+                  style={{ display: 'grid', gap: 8, marginTop: 10 }}
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    const normalized = normalizeWebEmbedUrl(embedDraft)
+                    if (!normalized.ok) {
+                      setEmbedError(normalized.error)
+                      return
+                    }
+                    setEmbedError(null)
+                    setEmbedUrl(normalized.url)
+                    setEmbedDraft(normalized.url)
+                  }}
+                >
+                  <input
+                    aria-label="Website or Figma URL"
+                    placeholder="https://figma.com/proto/... or localhost:3000"
+                    style={{
+                      width: '100%',
+                      minHeight: 30,
+                      padding: '5px 8px',
+                      border: '1px solid var(--border)',
+                      borderRadius: 6,
+                      background: 'var(--surface-secondary)',
+                      color: 'var(--text-primary)',
+                      font: 'inherit',
+                    }}
+                    type="text"
+                    inputMode="url"
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={embedDraft}
+                    onChange={(event) => setEmbedDraft(event.currentTarget.value)}
+                  />
+                  <div className="source-actions">
+                    <button className="view-button" type="submit">Load embed</button>
+                    <button
+                      className="view-button"
+                      disabled={!embedUrl && !embedDraft}
+                      type="button"
+                      onClick={() => {
+                        setEmbedUrl(null)
+                        setEmbedDraft('')
+                        setEmbedError(null)
+                      }}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </form>
+                <div className="view-switcher two-column" role="group" aria-label="Embed orientation" style={{ marginTop: 8 }}>
+                  {(['portrait', 'landscape'] as const).map((item) => (
+                    <button
+                      className={item === orientation ? 'view-button active' : 'view-button'}
+                      key={item}
+                      type="button"
+                      aria-pressed={item === orientation}
+                      onClick={() => setOrientation(item)}
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </div>
+                <p className="source-description">
+                  Auto-converts Figma links to /embed. If a website blocks iframe embedding, use Tab / Window instead.
+                </p>
+              </>
+            )}
+            {!pairedVideoActive && sourceMode === 'local' ? (
               <label className="wide-button file-button">
                 <span>{sourceReady ? 'Replace local video' : 'Choose local video'}</span>
                 <input
@@ -501,7 +694,7 @@ function MirroringApp({
               </p>
             )}
             {sourceError && <p className="source-error" role="alert">{sourceError}</p>}
-            {sourceMode === 'local' ? (
+            {!pairedVideoActive && sourceMode === 'local' ? (
               <>
                 <div className="source-actions" role="group" aria-label="Video playback">
                   <button

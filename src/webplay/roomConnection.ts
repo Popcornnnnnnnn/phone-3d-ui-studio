@@ -22,6 +22,7 @@ export interface RoomConnectionOptions {
   signalingOrigin?: string
   onStatus?: (status: RoomConnectionStatus) => void
   onMessage?: (message: WebPlayGameMessage) => void
+  onRemoteVideoStream?: (stream: MediaStream | null) => void
   onError?: (reason: string) => void
   WebSocketCtor?: typeof WebSocket
   RTCPeerConnectionCtor?: typeof RTCPeerConnection
@@ -44,12 +45,20 @@ export function resolveSignalingWsUrl(roomCode: string, role: WebPlayRole, origi
 }
 
 const MAX_PENDING_ICE_CANDIDATES = 64
+const RELIABLE_CHANNEL_LABEL = 'phone3d'
+const UNRELIABLE_POSE_CHANNEL_LABEL = 'phone3d-pose'
+
+interface LowLatencyRtpReceiver extends RTCRtpReceiver {
+  playoutDelayHint?: number
+}
 
 export class RoomConnection {
   private readonly options: RoomConnectionOptions
   private ws: WebSocket | null = null
   private pc: RTCPeerConnection | null = null
-  private channel: RTCDataChannel | null = null
+  private reliableChannel: RTCDataChannel | null = null
+  private unreliableChannel: RTCDataChannel | null = null
+  private remoteVideoStream: MediaStream | null = null
   private status: RoomConnectionStatus = 'idle'
   private everOpened = false
   private closedByUser = false
@@ -230,6 +239,19 @@ export class RoomConnection {
     }
   }
 
+  private hasOpenDataChannel(): boolean {
+    return (
+      this.reliableChannel?.readyState === 'open' ||
+      this.unreliableChannel?.readyState === 'open'
+    )
+  }
+
+  private clearRemoteVideoStream() {
+    if (this.remoteVideoStream === null) return
+    this.remoteVideoStream = null
+    this.options.onRemoteVideoStream?.(null)
+  }
+
   private createPeerConnection(): RTCPeerConnection | null {
     const PC = this.options.RTCPeerConnectionCtor ?? globalThis.RTCPeerConnection
     if (!PC) return null
@@ -243,10 +265,37 @@ export class RoomConnection {
       }
     }
 
+    pc.ontrack = (event) => {
+      if (this.pc !== pc || event.track.kind !== 'video') return
+      const receiver = event.receiver as LowLatencyRtpReceiver | undefined
+      if (receiver) {
+        if ('playoutDelayHint' in receiver) {
+          receiver.playoutDelayHint = 0
+        }
+        if ('jitterBufferTarget' in receiver) {
+          receiver.jitterBufferTarget = 0
+        }
+      }
+      const stream =
+        event.streams?.[0] ??
+        (typeof MediaStream === 'function' ? new MediaStream([event.track]) : null)
+      if (!stream) return
+      this.remoteVideoStream = stream
+      this.options.onRemoteVideoStream?.(stream)
+      event.track.onended = () => {
+        if (this.pc === pc && this.remoteVideoStream === stream) {
+          this.clearRemoteVideoStream()
+        }
+      }
+    }
+
     pc.onconnectionstatechange = () => {
       if (this.pc !== pc) return
       if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-        if (this.channel?.readyState !== 'open' && this.ws?.readyState === WebSocket.OPEN) {
+        if (pc.connectionState === 'failed') {
+          this.clearRemoteVideoStream()
+        }
+        if (!this.hasOpenDataChannel() && this.ws?.readyState === WebSocket.OPEN) {
           this.setStatus('paired-relay')
         }
       }
@@ -255,21 +304,32 @@ export class RoomConnection {
     return pc
   }
 
-  private bindDataChannel(channel: RTCDataChannel) {
-    this.channel = channel
+  private bindDataChannel(channel: RTCDataChannel, kind: 'reliable' | 'unreliable') {
+    if (kind === 'unreliable') {
+      this.unreliableChannel = channel
+    } else {
+      this.reliableChannel = channel
+    }
+    const isCurrent = () =>
+      (kind === 'unreliable' ? this.unreliableChannel : this.reliableChannel) === channel
+
     channel.onopen = () => {
-      if (this.channel !== channel) return
+      if (!isCurrent()) return
       this.setStatus('paired-p2p')
     }
     channel.onclose = () => {
-      if (this.channel !== channel) return
-      this.channel = null
-      if (this.ws?.readyState === WebSocket.OPEN && this.status === 'paired-p2p') {
+      if (!isCurrent()) return
+      if (kind === 'unreliable') {
+        this.unreliableChannel = null
+      } else {
+        this.reliableChannel = null
+      }
+      if (!this.hasOpenDataChannel() && this.ws?.readyState === WebSocket.OPEN && this.status === 'paired-p2p') {
         this.setStatus('paired-relay')
       }
     }
     channel.onmessage = (event) => {
-      if (this.channel !== channel) return
+      if (!isCurrent()) return
       this.handleRawPayload(event.data)
     }
     if (channel.readyState === 'open') {
@@ -281,8 +341,16 @@ export class RoomConnection {
     const pc = this.createPeerConnection()
     if (!pc) return
     try {
-      const channel = pc.createDataChannel('phone3d', { ordered: true })
-      this.bindDataChannel(channel)
+      if (typeof pc.addTransceiver === 'function') {
+        pc.addTransceiver('video', { direction: 'recvonly' })
+      }
+      const reliable = pc.createDataChannel(RELIABLE_CHANNEL_LABEL, { ordered: true })
+      this.bindDataChannel(reliable, 'reliable')
+      const unreliable = pc.createDataChannel(UNRELIABLE_POSE_CHANNEL_LABEL, {
+        ordered: false,
+        maxRetransmits: 0,
+      })
+      this.bindDataChannel(unreliable, 'unreliable')
       const offer = await pc.createOffer()
       if (this.pc !== pc) return
       await pc.setLocalDescription(offer)
@@ -300,7 +368,9 @@ export class RoomConnection {
     if (!pc) return
     pc.ondatachannel = (event) => {
       if (this.pc !== pc) return
-      this.bindDataChannel(event.channel)
+      const kind =
+        event.channel.label === UNRELIABLE_POSE_CHANNEL_LABEL ? 'unreliable' : 'reliable'
+      this.bindDataChannel(event.channel, kind)
     }
     try {
       await pc.setRemoteDescription({ type: 'offer', sdp })
@@ -320,20 +390,27 @@ export class RoomConnection {
     }
   }
 
+  private closeDataChannel(channel: RTCDataChannel | null) {
+    if (!channel) return
+    channel.onopen = null
+    channel.onclose = null
+    channel.onmessage = null
+    try { channel.close() } catch { /* ignore */ }
+  }
+
   private teardownPeer() {
     this.remoteDescriptionSet = false
     this.pendingIceCandidates = []
-    if (this.channel) {
-      this.channel.onopen = null
-      this.channel.onclose = null
-      this.channel.onmessage = null
-      try { this.channel.close() } catch { /* ignore */ }
-      this.channel = null
-    }
+    this.closeDataChannel(this.reliableChannel)
+    this.reliableChannel = null
+    this.closeDataChannel(this.unreliableChannel)
+    this.unreliableChannel = null
+    this.clearRemoteVideoStream()
     if (this.pc) {
       this.pc.onicecandidate = null
       this.pc.onconnectionstatechange = null
       this.pc.ondatachannel = null
+      this.pc.ontrack = null
       try { this.pc.close() } catch { /* ignore */ }
       this.pc = null
     }
@@ -347,9 +424,14 @@ export class RoomConnection {
 
   send(msg: WebPlayGameMessage, options?: { droppable?: boolean }): boolean {
     const payload = JSON.stringify(msg)
-    if (this.channel && this.channel.readyState === 'open') {
-      if (options?.droppable && this.channel.bufferedAmount > 4096) return false
-      this.channel.send(payload)
+    if (options?.droppable && this.unreliableChannel?.readyState === 'open') {
+      if (this.unreliableChannel.bufferedAmount > 4096) return false
+      this.unreliableChannel.send(payload)
+      return true
+    }
+    if (this.reliableChannel?.readyState === 'open') {
+      if (options?.droppable && this.reliableChannel.bufferedAmount > 4096) return false
+      this.reliableChannel.send(payload)
       return true
     }
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
