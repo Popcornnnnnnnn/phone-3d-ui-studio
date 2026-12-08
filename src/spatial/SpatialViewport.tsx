@@ -1,14 +1,37 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+
+export interface ViewportToolbarContext {
+  expanded: boolean
+  desktop: boolean
+  toggleFullscreen: () => void
+}
 
 interface Props {
   label: string
   children: ReactNode
   onReset: () => void
   controls: ReactNode
+  renderToolbar?: (context: ViewportToolbarContext) => ReactNode
+}
+
+interface ToolbarSlotProps {
+  expanded: boolean
+  desktop: boolean
+  toggleFullscreen: () => void
+  renderToolbar: (context: ViewportToolbarContext) => ReactNode
+}
+
+function ViewportToolbarSlot({
+  expanded,
+  desktop,
+  toggleFullscreen,
+  renderToolbar,
+}: ToolbarSlotProps) {
+  return <>{renderToolbar({ expanded, desktop, toggleFullscreen })}</>
 }
 
 /** Expands the existing canvas in place, preserving its camera and live connection. */
-export function SpatialViewport({ label, children, onReset, controls }: Props) {
+export function SpatialViewport({ label, children, onReset, controls, renderToolbar }: Props) {
   const desktop = document.documentElement.dataset.desktop === 'true'
   const element = useRef<HTMLElement>(null)
   const nativeFullscreen = useRef(false)
@@ -40,7 +63,7 @@ export function SpatialViewport({ label, children, onReset, controls }: Props) {
     document.documentElement.style.overflow = 'hidden'
     return () => { document.documentElement.style.overflow = overflow }
   }, [expanded])
-  async function toggleFullscreen() {
+  const toggleFullscreen = useCallback(async () => {
     if (expanded) {
       if (document.fullscreenElement === element.current) {
         try { await document.exitFullscreen() } catch { return }
@@ -55,16 +78,44 @@ export function SpatialViewport({ label, children, onReset, controls }: Props) {
         try { await element.current.requestFullscreen() } catch { /* Full-window fallback. */ }
       }
     }
-  }
+  }, [desktop, expanded])
+
+  const handleToggleFullscreen = useCallback(() => {
+    void toggleFullscreen()
+  }, [toggleFullscreen])
+
   return <section ref={element} className={'spatial-viewport' + (expanded ? ' is-expanded' : '')} aria-label={label}>
     {children}
-    <div className="spatial-viewport-toolbar">
-      <span className="spatial-navigation-hint">Drag to orbit · scroll to zoom</span>
-      <button onClick={onReset}>Reset view</button>
-      <button aria-pressed={expanded} onClick={() => void toggleFullscreen()} title={expanded ? 'Exit full screen (Esc)' : 'Expand the 3D workspace'}>
-        {desktop ? expanded ? 'Restore view' : 'Expand view' : expanded ? 'Exit full screen' : 'Full screen'}
-      </button>
-    </div>
+    {renderToolbar ? (
+      <>
+        <ViewportToolbarSlot
+          expanded={expanded}
+          desktop={desktop}
+          toggleFullscreen={handleToggleFullscreen}
+          renderToolbar={renderToolbar}
+        />
+        {expanded && (
+          <div className="spatial-viewport-toolbar">
+            <button
+              className="igloo-bracket-btn"
+              aria-pressed={expanded}
+              onClick={handleToggleFullscreen}
+              title="Exit full screen (Esc)"
+            >
+              {desktop ? 'Restore' : 'Exit'}
+            </button>
+          </div>
+        )}
+      </>
+    ) : (
+      <div className="spatial-viewport-toolbar">
+        <span className="spatial-navigation-hint">Drag to orbit · scroll to zoom</span>
+        <button onClick={onReset}>Reset view</button>
+        <button aria-pressed={expanded} onClick={() => void toggleFullscreen()} title={expanded ? 'Exit full screen (Esc)' : 'Expand the 3D workspace'}>
+          {desktop ? expanded ? 'Restore view' : 'Expand view' : expanded ? 'Exit full screen' : 'Full screen'}
+        </button>
+      </div>
+    )}
     {expanded && controls && <div className="spatial-fullscreen-controls" aria-label="Fullscreen controls">{controls}<span className="spatial-fullscreen-exit-hint">Esc to exit</span></div>}
   </section>
 }

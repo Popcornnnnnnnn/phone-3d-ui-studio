@@ -1,4 +1,4 @@
-/* Full-bleed Dark Studio 3D stage & floating glass controls */
+/* Full-bleed Glacial / Cryo 3D stage & architectural HUD controls */
 .webplay-stage-shell {
   position: relative;
   flex: 1;
@@ -6,13 +6,13 @@
   height: 100%;
   width: 100%;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 42%, #ffffff 0%, #f1efe9 64%, #e5e2da 100%);
+  background: radial-gradient(ellipse at 50% 44%, #c4cbd6 0%, #9ea5b2 55%, #7f8899 100%);
   color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  font-family: var(--font-mono);
 }
 
 :root[data-color-scheme="dark"] .webplay-stage-shell {
-  background: radial-gradient(ellipse at 50% 42%, #191e2b 0%, #0d1017 55%, #07080b 100%);
+  background: radial-gradient(ellipse at 50% 44%, #1e2738 0%, #101520 55%, #090d14 100%);
 }
 
 .webplay-stage-shell.is-expanded,
@@ -32,49 +32,56 @@
   display: grid;
   place-items: center;
   height: 100%;
-  font-size: 13px;
-  color: var(--text-secondary);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--hud-ink);
 }
 
-.webplay-hud-top-left,
+.webplay-hud-bottom-left {
+  position: absolute;
+  left: 26px;
+  bottom: 24px;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  pointer-events: none;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-ink);
+  text-shadow: var(--hud-shadow);
+}
+
+.webplay-hud-status-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .webplay-hud-top-right {
   position: absolute;
-  top: 16px;
-  z-index: 10;
+  top: 20px;
+  right: 26px;
+  z-index: 14;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.webplay-hud-top-left {
-  left: 18px;
-  padding: 7px 13px;
-  border-radius: 999px;
-  border: 1px solid var(--surface-glass-border);
-  background: var(--surface-floating);
-  backdrop-filter: blur(20px) saturate(140%);
-  box-shadow: 0 8px 24px var(--shadow);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-
 .webplay-hud-sep {
-  color: var(--text-tertiary);
+  color: var(--hud-muted);
 }
 
 .webplay-hud-muted {
-  color: var(--text-secondary);
-}
-
-.webplay-hud-top-right {
-  right: 18px;
+  font-size: 10.5px;
+  color: var(--hud-muted);
 }
 
 .studio-viewport-actions {
   position: absolute;
-  top: 16px;
-  right: 18px;
+  top: 20px;
+  right: 26px;
   z-index: 10;
   display: flex;
   align-items: center;
@@ -82,121 +89,61 @@
 }
 
 .spatial-viewport:is(.is-expanded, :fullscreen) .studio-viewport-actions {
-  left: 18px;
+  left: 26px;
   right: auto;
 }
 
-.workspace-shell button.webplay-glass-pill {
-  min-height: 34px;
-  padding: 6px 13px;
-  border-radius: 999px;
-  border: 1px solid var(--surface-glass-border);
-  background: var(--surface-floating);
-  backdrop-filter: blur(20px) saturate(140%);
-  box-shadow: 0 8px 24px var(--shadow);
-  color: var(--text-primary);
-  font: 520 12px/1.2 -apple-system, BlinkMacSystemFont, sans-serif;
-}
-
-.workspace-shell button.webplay-glass-pill:not(:disabled):hover {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-}
-
-.workspace-shell button.webplay-glass-pill.is-paired {
-  border-color: rgb(75 232 157 / 35%);
-  background: var(--selection);
-  color: var(--selection-text);
-}
-
-.workspace-shell .webplay-dialog .webplay-dialog-actions button {
-  min-height: 32px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface-secondary);
-  color: var(--text-primary);
-  font: 520 12px/1.2 -apple-system, BlinkMacSystemFont, sans-serif;
-}
-
 .webplay-status-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--text-tertiary);
+  background: var(--hud-muted);
   flex: none;
 }
 
 .webplay-status-dot.is-ready,
 .webplay-status-dot.is-paired {
-  background: var(--accent);
-  box-shadow: 0 0 10px var(--accent);
-}
-
-.webplay-glass-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 6px 13px;
-  border-radius: 999px;
-  border: 1px solid var(--surface-glass-border);
-  background: var(--surface-floating);
-  backdrop-filter: blur(20px) saturate(140%);
-  box-shadow: 0 8px 24px var(--shadow);
-  color: var(--text-primary);
-  font: 520 12px/1.2 -apple-system, BlinkMacSystemFont, sans-serif;
-  cursor: pointer;
-  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
-}
-
-.webplay-glass-pill:hover {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-}
-
-.webplay-glass-pill.is-paired {
-  border-color: rgb(75 232 157 / 35%);
-  background: var(--selection);
-  color: var(--selection-text);
+  background: var(--live-dot);
+  box-shadow: 0 0 10px var(--live-dot);
 }
 
 .webplay-code-chip {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: var(--surface-secondary);
-  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 1px 6px;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 14%);
+  color: var(--hud-ink);
 }
 
-/* Right-side collapsible studio drawer */
+/* Right-side collapsible frosted architectural drawer */
 .webplay-settings-drawer {
-  position: absolute;
-  top: 62px;
-  right: 18px;
+  position: fixed;
+  top: 74px;
+  right: 26px;
   bottom: 84px;
-  z-index: 15;
-  width: min(310px, calc(100vw - 36px));
+  z-index: 25;
+  width: min(336px, calc(100vw - 32px));
   overflow-y: auto;
   overscroll-behavior: contain;
   display: grid;
   align-content: start;
   gap: 14px;
-  padding: 16px;
-  border-radius: 16px;
+  padding: 18px;
+  border-radius: 3px;
   border: 1px solid var(--surface-glass-border);
   background: var(--surface-floating);
-  backdrop-filter: blur(24px) saturate(145%);
-  box-shadow: 0 22px 54px var(--shadow);
+  backdrop-filter: blur(26px) saturate(145%);
+  box-shadow: 0 24px 64px var(--shadow);
+  color: var(--text-primary);
 }
 
 .webplay-settings-drawer select {
-  min-height: 30px;
-  padding: 5px 9px;
-  border-radius: 8px;
+  min-height: 29px;
+  padding: 4px 8px;
+  border-radius: 2px;
   border: 1px solid var(--border);
   background: var(--surface-secondary);
   color: var(--text-primary);
@@ -206,77 +153,72 @@
 
 .webplay-drawer-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
 }
 
 .webplay-drawer-head h2 {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: -0.015em;
-}
-
-.webplay-icon-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.webplay-icon-btn:hover {
+  letter-spacing: -0.02em;
   color: var(--text-primary);
-  border-color: var(--border-strong);
 }
 
 /* Bottom-center floating studio dock */
 .webplay-dock {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  bottom: 22px;
   transform: translateX(-50%);
   z-index: 12;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   width: max-content;
   max-width: calc(100vw - 24px);
-  padding: 7px 11px;
-  border-radius: 18px;
-  border: 1px solid var(--surface-glass-border);
-  background: var(--surface-floating);
-  backdrop-filter: blur(24px) saturate(150%);
-  box-shadow: 0 18px 48px var(--shadow);
+  padding: 6px 9px;
+  border-radius: 3px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  background: rgb(22 29 42 / 56%);
+  backdrop-filter: blur(22px) saturate(145%);
+  box-shadow: 0 14px 40px rgb(10 15 24 / 28%);
+}
+
+:root[data-color-scheme="dark"] .webplay-dock {
+  background: rgb(14 19 29 / 74%);
+  border-color: rgb(206 222 245 / 20%);
 }
 
 .webplay-dock-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .webplay-dock button {
-  min-height: 32px;
-  padding: 6px 11px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface-secondary);
-  color: var(--text-primary);
-  font: 530 12px/1.2 -apple-system, BlinkMacSystemFont, sans-serif;
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: 2px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  background: rgb(255 255 255 / 10%);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 .webplay-dock button:not(:disabled):hover {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
+  background: rgb(255 255 255 / 20%);
+  border-color: rgb(255 255 255 / 36%);
 }
 
 .webplay-dock button:disabled {
@@ -285,43 +227,51 @@
 }
 
 .webplay-dock button.webplay-btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #161d2c;
   font-weight: 600;
 }
 
 .webplay-dock button.webplay-btn-primary:not(:disabled):hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: #e6eefb;
+  border-color: #e6eefb;
 }
 
 .webplay-dock-divider {
   width: 1px;
-  height: 24px;
-  background: var(--border-strong);
+  height: 22px;
+  background: rgb(255 255 255 / 22%);
 }
 
 .webplay-dock-select {
   appearance: none;
-  min-height: 32px;
+  min-height: 30px;
   max-width: 158px;
-  padding: 5px 26px 5px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background-color: var(--surface-secondary);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%239aa1b0' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  padding: 4px 24px 4px 9px;
+  border-radius: 2px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  background-color: rgb(255 255 255 / 10%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23ffffff' stroke-width='1.5' stroke-linecap='square'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 9px center;
-  color: var(--text-primary);
-  font: 520 12px/1.2 -apple-system, BlinkMacSystemFont, sans-serif;
+  background-position: right 8px center;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
   cursor: pointer;
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 
+.webplay-dock-select option {
+  color: #182030;
+  background: #e8edf5;
+}
+
 .webplay-dock-select:hover {
-  background-color: var(--surface-hover);
-  border-color: var(--border-strong);
+  background-color: rgb(255 255 255 / 18%);
+  border-color: rgb(255 255 255 / 34%);
 }
 
 .webplay-dock-swatches {
@@ -333,14 +283,14 @@
 /* Compact tactile crosshair mini tilt pad inside dock */
 .webplay-mini-pad {
   position: relative;
-  width: 68px;
-  height: 40px;
-  border-radius: 10px;
-  border: 1px solid var(--border-strong);
+  width: 66px;
+  height: 38px;
+  border-radius: 2px;
+  border: 1px solid rgb(255 255 255 / 28%);
   background:
-    linear-gradient(to right, transparent 49%, var(--border) 50%, transparent 51%),
-    linear-gradient(to bottom, transparent 49%, var(--border) 50%, transparent 51%),
-    var(--surface-secondary);
+    linear-gradient(to right, transparent 49%, rgb(255 255 255 / 18%) 50%, transparent 51%),
+    linear-gradient(to bottom, transparent 49%, rgb(255 255 255 / 18%) 50%, transparent 51%),
+    rgb(14 19 29 / 45%);
   touch-action: none;
   cursor: grab;
   user-select: none;
@@ -355,23 +305,24 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 10px var(--accent);
+  background: #ffffff;
+  box-shadow: 0 0 10px rgb(255 255 255 / 80%);
   pointer-events: none;
   transition: transform 50ms linear;
 }
 
-/* Top-layer modal dialog animations (Baseline @starting-style + allow-discrete fallback friendly) */
+/* Top-layer modal dialog animations */
 .webplay-dialog {
-  max-width: min(380px, calc(100vw - 32px));
+  max-width: min(390px, calc(100vw - 32px));
   padding: 20px;
   border: 1px solid var(--surface-glass-border);
-  border-radius: 18px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--text-primary);
+  font-family: var(--font-mono);
   box-shadow: 0 24px 64px var(--shadow);
   opacity: 0;
   transition-property: opacity, transform, display, overlay;
@@ -382,7 +333,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .webplay-dialog {
-    transform: scale(0.95);
+    transform: scale(0.96);
   }
 }
 
@@ -398,7 +349,7 @@
   @starting-style {
     .webplay-dialog[open] {
       opacity: 0;
-      transform: scale(0.95);
+      transform: scale(0.96);
     }
   }
 }
@@ -414,8 +365,8 @@
 }
 
 .webplay-dialog::backdrop {
-  background-color: rgb(5 7 12 / 0%);
-  backdrop-filter: blur(6px);
+  background-color: rgb(8 11 18 / 0%);
+  backdrop-filter: blur(8px);
   overflow: hidden;
   overscroll-behavior: contain;
   transition-property: background-color, display, overlay;
@@ -425,26 +376,28 @@
 }
 
 .webplay-dialog[open]::backdrop {
-  background-color: rgb(5 7 12 / 62%);
+  background-color: rgb(8 11 18 / 64%);
 }
 
 @starting-style {
   .webplay-dialog[open]::backdrop {
-    background-color: rgb(5 7 12 / 0%);
+    background-color: rgb(8 11 18 / 0%);
   }
 }
 
 .webplay-dialog h1 {
   margin: 0 0 8px;
-  font-size: 17px;
-  font-weight: 620;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   text-wrap: balance;
 }
 
 .webplay-dialog p {
   margin: 0 0 14px;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 11.5px;
+  line-height: 1.55;
   color: var(--text-secondary);
   text-wrap: pretty;
 }
@@ -456,32 +409,36 @@
   gap: 10px;
   padding: 16px;
   margin-bottom: 14px;
-  border-radius: 12px;
+  border-radius: 2px;
+  border: 1px solid var(--border);
   background: #ffffff;
   color: #181a1f;
 }
 
 .webplay-room-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 16px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
 }
 
 .webplay-dialog-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .webplay-dialog-actions button {
-  min-height: 32px;
-  padding: 6px 12px;
-  border-radius: 8px;
+  min-height: 30px;
+  padding: 5px 12px;
+  border-radius: 2px;
   border: 1px solid var(--border);
   background: var(--surface-secondary);
   color: var(--text-primary);
-  font: 520 12px/1.2 -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -527,8 +484,11 @@
 
 .device-picker-header h2 {
   margin: 0;
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
 }
 
 .device-detected-pill {
@@ -536,10 +496,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 550;
+  padding: 2px 7px;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 600;
   background: var(--selection);
   color: var(--selection-text);
 }
@@ -549,7 +510,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .device-model-select select {
@@ -565,13 +526,13 @@
 }
 
 .device-swatch {
-  width: 21px !important;
-  height: 21px !important;
-  min-width: 21px !important;
-  min-height: 21px !important;
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
   padding: 0 !important;
   border-radius: 999px !important;
-  border: 2px solid rgb(255 255 255 / 32%) !important;
+  border: 2px solid rgb(255 255 255 / 36%) !important;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 32%);
   cursor: pointer;
   flex: none !important;
@@ -589,7 +550,7 @@
 
 .device-finish-name {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--text-secondary);
 }
 
@@ -598,7 +559,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--text-secondary);
 }
 
@@ -609,7 +570,7 @@
 .device-link-btn {
   padding: 2px 6px !important;
   min-height: 24px !important;
-  font-size: 11px !important;
+  font-size: 10.5px !important;
   background: transparent !important;
   border: 1px solid transparent !important;
   color: var(--text-secondary) !important;
@@ -626,7 +587,7 @@
   gap: 10px;
   padding-left: 16px;
   margin: 0 0 12px;
-  font-size: 12px;
+  font-size: 11.5px;
   line-height: 1.45;
   color: var(--text-primary);
 }
@@ -638,14 +599,21 @@
 .device-credit-mod {
   display: block;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--text-secondary);
 }
 
 .device-credit-disclaimer {
   margin: 0 0 14px !important;
-  font-size: 11px !important;
+  font-size: 10.5px !important;
   color: var(--text-secondary);
+}
+
+@media (max-width: 1140px) {
+  .webplay-hud-bottom-left {
+    bottom: 84px;
+    left: 16px;
+  }
 }
 
 @media (max-width: 960px) {
@@ -653,10 +621,23 @@
     display: none;
   }
 
+  .webplay-hud-bottom-left {
+    bottom: 92px;
+    left: 14px;
+  }
+
   .webplay-dock {
     width: calc(100vw - 20px);
     bottom: 12px;
     padding: 8px 10px;
     gap: 8px;
+  }
+
+  .webplay-settings-drawer {
+    top: 108px;
+    right: 12px;
+    left: 12px;
+    bottom: 96px;
+    width: auto;
   }
 }

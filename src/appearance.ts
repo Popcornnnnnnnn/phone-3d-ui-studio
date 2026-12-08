@@ -31,6 +31,10 @@ export function initializeAppearance() {
     current = { appearance, colorScheme }
     document.documentElement.dataset.appearance = appearance
     document.documentElement.dataset.colorScheme = colorScheme
+    const themeMeta = document.querySelector('meta[name="theme-color"]')
+    if (themeMeta) {
+      themeMeta.setAttribute('content', colorScheme === 'light' ? '#9ea5b2' : '#0f131b')
+    }
     window.dispatchEvent(new CustomEvent(changeEvent, { detail: current }))
   }
 
@@ -55,7 +59,7 @@ export function initializeAppearance() {
     }
   })()
   const initialAppearance: Appearance =
-    queryAppearance ?? savedAppearance ?? (isDesktop ? 'system' : 'dark')
+    queryAppearance ?? savedAppearance ?? (isDesktop ? 'system' : 'light')
 
   apply(initialAppearance)
   system.addEventListener('change', () => {
@@ -73,8 +77,8 @@ export function useAppearance() {
 }
 
 export const workspaceColors = {
-  light: { background: '#f3f2ee', grid: '#e1dfd9', gridSection: '#cbc8c0', slab: '#eae8e2' },
-  dark: { background: '#0c0e13', grid: '#1c212c', gridSection: '#272f3f', slab: '#14171f' },
+  light: { background: '#9fa6b3', grid: '#848d9e', gridSection: '#6a7487', slab: '#959dab' },
+  dark: { background: '#111622', grid: '#222b3c', gridSection: '#334058', slab: '#171d2a' },
 } as const
 
 declare global {

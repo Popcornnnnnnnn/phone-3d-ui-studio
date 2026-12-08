@@ -1,10 +1,29 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import './workspace.css'
 
-export function WorkspaceInspector({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+export function WorkspaceInspector({
+  title,
+  description,
+  children,
+  drawer = false,
+  open = true,
+  onClose,
+  kicker,
+}: {
+  title: string
+  description: string
+  children: ReactNode
+  drawer?: boolean
+  open?: boolean
+  onClose?: () => void
+  kicker?: string
+}) {
   const indicator = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
+
+  if (drawer && !open) return null
+
   function showIndicator(element: HTMLDivElement) {
     if (!indicator.current) return
     const { clientHeight, scrollHeight, scrollTop } = element
@@ -15,9 +34,26 @@ export function WorkspaceInspector({ title, description, children }: { title: st
     clearTimeout(timer.current)
     timer.current = setTimeout(() => { if (indicator.current) indicator.current.style.opacity = '0' }, 800)
   }
-  return <aside className="workspace-inspector" aria-label={`${title} controls`}>
+
+  return <aside className={'workspace-inspector' + (drawer ? ' is-drawer' : '')} aria-label={`${title} controls`}>
     <div className="workspace-inspector-scroll" onScroll={(event) => showIndicator(event.currentTarget)}>
-      <header className="workspace-inspector-heading"><h1>{title}</h1><p>{description}</p></header>
+      <header className="workspace-inspector-heading">
+        {kicker && <p className="workspace-inspector-kicker">{kicker}</p>}
+        <div className="workspace-inspector-head-row">
+          <h1>{title}</h1>
+          {onClose && (
+            <button
+              type="button"
+              className="igloo-bracket-btn inspector-close-btn"
+              aria-label="Close controls"
+              onClick={onClose}
+            >
+              Close
+            </button>
+          )}
+        </div>
+        <p>{description}</p>
+      </header>
       {children}
     </div>
     <div className="workspace-scroll-indicator" ref={indicator} aria-hidden="true" />
@@ -36,5 +72,5 @@ export function WorkspaceConnection({ description, status, nextStep }: { descrip
 }
 
 export function WorkspaceStatus({ children, live = false }: { children: ReactNode; live?: boolean }) {
-  return <div className={'workspace-stage-status' + (live ? ' is-live' : '')} role="status"><i aria-hidden="true" />{children}</div>
+  return <div className={'workspace-stage-status' + (live ? ' is-live' : '')} role="status"><i aria-hidden="true" /><span>{children}</span></div>
 }

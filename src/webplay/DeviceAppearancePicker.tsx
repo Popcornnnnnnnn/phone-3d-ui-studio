@@ -38,7 +38,7 @@ export function DeviceAppearancePicker({
   return (
     <section className={compact ? 'device-picker-card is-compact' : 'workspace-section device-picker-card'} aria-label="Phone model and finish">
       <div className="device-picker-header">
-        <h2>Phone Model &amp; Finish</h2>
+        <h2>/// Hardware</h2>
         {appearance.detectedLabel && (
           <span className="device-detected-pill" title={appearance.detectedLabel}>
             {appearance.autoMatch ? appearance.detectedLabel : 'Manual'}

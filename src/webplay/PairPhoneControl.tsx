@@ -45,7 +45,7 @@ export function PairPhoneControl({
       <button
         type="button"
         className={
-          'webplay-glass-pill' +
+          'webplay-glass-pill igloo-bracket-btn' +
           (sharedRoom.paired ? ' is-paired' : '') +
           (className ? ` ${className}` : '')
         }
@@ -57,7 +57,7 @@ export function PairPhoneControl({
         <code className="webplay-code-chip">{formatRoomCode(sharedRoom.roomCode)}</code>
       </button>
 
-      <NativeDialog open={qrOpen} title="Pair with your phone" onClose={() => setQrOpen(false)}>
+      <NativeDialog open={qrOpen} title="////// Pair Device" onClose={() => setQrOpen(false)}>
         <p>Scan with your iPhone or Android camera to drive the 3D phone live and auto-match your hardware shell.</p>
         <div className="webplay-dialog-qr">
           <QrCodeSvg value={pairUrl} size={200} label="Large QR pairing code" />

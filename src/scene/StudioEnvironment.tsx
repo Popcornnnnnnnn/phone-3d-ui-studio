@@ -1,5 +1,6 @@
 import { Environment, Lightformer } from '@react-three/drei'
 import { WorkspaceLighting } from '../workspace/WorkspaceLighting'
+import { useAppearance } from '../appearance'
 import { Grid, Line, useTexture } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -10,6 +11,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  NormalBlending,
   Vector2,
   type ShaderMaterial,
 } from 'three'
@@ -587,6 +589,302 @@ function SpatialGuides({
   )
 }
 
+const glacialBackdropVertexShader = /* glsl */ `
+  varying vec2 vScreenPosition;
+
+  void main() {
+    vec4 clipPosition = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vScreenPosition = clipPosition.xy / max(clipPosition.w, 0.0001);
+    gl_Position = clipPosition;
+  }
+`
+
+const glacialBackdropFragmentShader = /* glsl */ `
+  uniform vec3 uTop;
+  uniform vec3 uMid;
+  uniform vec3 uBottom;
+  uniform vec3 uHalo;
+  uniform float uTime;
+  uniform float uMotion;
+  uniform float uInteractionDim;
+  uniform float uIsDark;
+  varying vec2 vScreenPosition;
+
+  float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
+  float noise2(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash12(i);
+    float b = hash12(i + vec2(1.0, 0.0));
+    float c = hash12(i + vec2(0.0, 1.0));
+    float d = hash12(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  }
+
+  void main() {
+    float y = clamp(vScreenPosition.y * 0.5 + 0.5, 0.0, 1.0);
+    vec3 base = mix(uBottom, uMid, smoothstep(0.0, 0.52, y));
+    base = mix(base, uTop, smoothstep(0.45, 1.0, y));
+
+    float drift = uTime * 0.045 * uMotion;
+    vec2 fogUv = vScreenPosition * vec2(1.15, 0.85) + vec2(drift * 0.42, -drift * 0.16);
+    float mistA = noise2(fogUv * 1.9);
+    float mistB = noise2(fogUv * 3.8 + vec2(-drift * 0.55, drift * 0.25));
+    float mist = mistA * 0.65 + mistB * 0.35;
+
+    // Luminous center-stage glacial halo behind the centered iPhone
+    vec2 haloPos = (vScreenPosition - vec2(0.0, 0.03)) * vec2(0.76, 1.05);
+    float halo = 1.0 - smoothstep(0.04, 0.96, length(haloPos));
+    halo = halo * halo;
+
+    float mistWeight = mix(0.095, 0.065, uIsDark);
+    vec3 color = mix(base, uHalo, clamp(halo * mix(0.24, 0.16, uIsDark) + (mist - 0.5) * mistWeight, 0.0, 0.34));
+
+    // Gentle vignette that preserves open horizon clarity
+    float edge = smoothstep(0.62, 1.38, length(vScreenPosition * vec2(0.82, 1.0)));
+    color *= 1.0 - edge * mix(0.085, 0.22, uIsDark);
+
+    // Subtle anti-banding dither grain
+    float grain = (hash12(gl_FragCoord.xy + fract(uTime) * 37.0) - 0.5) * 0.008;
+    color = clamp(color + grain, 0.0, 1.0);
+
+    gl_FragColor = vec4(color * uInteractionDim, 1.0);
+    #include <colorspace_fragment>
+  }
+`
+
+const glacialParticleVertexShader = /* glsl */ `
+  attribute float aSize;
+  attribute float aPhase;
+  attribute float aOpacity;
+  attribute float aSpeed;
+
+  uniform float uTime;
+  uniform float uMotion;
+  uniform float uPixelRatio;
+
+  varying float vAlpha;
+
+  void main() {
+    float t = uTime * aSpeed * uMotion;
+    vec3 p = position;
+    p.y = mod(position.y + 4.0 + t * 0.18, 8.0) - 4.0;
+    p.x += sin(t * 0.6 + aPhase) * 0.18;
+    p.z += cos(t * 0.48 + aPhase * 1.3) * 0.16;
+
+    vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+    float depthFade = smoothstep(-14.0, -3.2, mvPosition.z);
+    vAlpha = aOpacity * depthFade * (0.72 + 0.28 * sin(uTime * 0.8 + aPhase));
+    gl_PointSize = clamp((aSize * uPixelRatio * 22.0) / max(1.0, -mvPosition.z), 1.5, 9.0);
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`
+
+const glacialParticleFragmentShader = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uInteractionDim;
+  varying float vAlpha;
+
+  void main() {
+    float dist = length(gl_PointCoord - 0.5);
+    float disc = 1.0 - smoothstep(0.12, 0.5, dist);
+    float alpha = disc * vAlpha * uInteractionDim;
+    if (alpha < 0.005) discard;
+    gl_FragColor = vec4(uColor, alpha);
+    #include <colorspace_fragment>
+  }
+`
+
+function createGlacialParticleData(count = 140, seed = 0x1910035) {
+  let state = seed >>> 0
+  const next = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4_294_967_296
+  }
+
+  const positions = new Float32Array(count * 3)
+  const sizes = new Float32Array(count)
+  const phases = new Float32Array(count)
+  const opacities = new Float32Array(count)
+  const speeds = new Float32Array(count)
+
+  for (let i = 0; i < count; i += 1) {
+    const angle = next() * Math.PI * 2
+    const radius = 1.65 + next() * 6.2
+    positions[i * 3] = Math.cos(angle) * radius
+    positions[i * 3 + 1] = -3.8 + next() * 7.6
+    positions[i * 3 + 2] = Math.sin(angle) * radius - 1.2
+    sizes[i] = 0.75 + next() * 1.45
+    phases[i] = next() * Math.PI * 2
+    opacities[i] = 0.16 + next() * 0.34
+    speeds[i] = 0.45 + next() * 0.85
+  }
+
+  return { positions, sizes, phases, opacities, speeds }
+}
+
+function GlacialStudioBackdrop({
+  interactingRef,
+  motionStateRef,
+}: Pick<StudioEnvironmentProps, 'interactingRef'> & {
+  motionStateRef: RefObject<EnvironmentMotionState>
+}) {
+  const { colorScheme } = useAppearance()
+  const isDark = colorScheme === 'dark'
+  const materialRef = useRef<ShaderMaterial>(null)
+
+  const uniforms = useMemo(
+    () => ({
+      uTop: { value: new Color(isDark ? '#1c2433' : '#bac0cb') },
+      uMid: { value: new Color(isDark ? '#111622' : '#9ea5b2') },
+      uBottom: { value: new Color(isDark ? '#0a0e16' : '#7f8899') },
+      uHalo: { value: new Color(isDark ? '#5473a1' : '#eef4fc') },
+      uTime: { value: 0 },
+      uMotion: { value: 1 },
+      uInteractionDim: { value: 1 },
+      uIsDark: { value: isDark ? 1 : 0 },
+    }),
+    [isDark],
+  )
+
+  useFrame((state, delta) => {
+    const material = materialRef.current
+    if (!material) return
+    const motionActive = motionStateRef.current.active
+    material.uniforms.uMotion.value = motionActive ? 1 : 0
+    material.uniforms.uTime.value = motionActive ? state.clock.elapsedTime : 0
+    material.uniforms.uInteractionDim.value = easedInteractionDim(
+      material.uniforms.uInteractionDim.value,
+      interactingRef.current,
+      delta,
+      1,
+    )
+  })
+
+  return (
+    <mesh renderOrder={-10}>
+      <sphereGeometry args={[30, 48, 32]} />
+      <shaderMaterial
+        ref={materialRef}
+        side={BackSide}
+        uniforms={uniforms}
+        vertexShader={glacialBackdropVertexShader}
+        fragmentShader={glacialBackdropFragmentShader}
+        depthWrite={false}
+      />
+    </mesh>
+  )
+}
+
+function GlacialMistParticles({
+  interactingRef,
+  motionStateRef,
+}: Pick<StudioEnvironmentProps, 'interactingRef'> & {
+  motionStateRef: RefObject<EnvironmentMotionState>
+}) {
+  const { colorScheme } = useAppearance()
+  const isDark = colorScheme === 'dark'
+  const pixelRatio = useThree((state) => state.viewport.dpr)
+  const materialRef = useRef<ShaderMaterial>(null)
+
+  const geometry = useMemo(() => {
+    const data = createGlacialParticleData()
+    const nextGeometry = new BufferGeometry()
+    nextGeometry.setAttribute('position', new BufferAttribute(data.positions, 3))
+    nextGeometry.setAttribute('aSize', new BufferAttribute(data.sizes, 1))
+    nextGeometry.setAttribute('aPhase', new BufferAttribute(data.phases, 1))
+    nextGeometry.setAttribute('aOpacity', new BufferAttribute(data.opacities, 1))
+    nextGeometry.setAttribute('aSpeed', new BufferAttribute(data.speeds, 1))
+    return nextGeometry
+  }, [])
+
+  useEffect(() => () => geometry.dispose(), [geometry])
+
+  const uniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uMotion: { value: 1 },
+      uPixelRatio: { value: pixelRatio },
+      uColor: { value: new Color(isDark ? '#a8cbff' : '#f4f8ff') },
+      uInteractionDim: { value: 1 },
+    }),
+    [isDark, pixelRatio],
+  )
+
+  useFrame((state, delta) => {
+    const material = materialRef.current
+    if (!material) return
+    const motionActive = motionStateRef.current.active
+    material.uniforms.uMotion.value = motionActive ? 1 : 0
+    material.uniforms.uTime.value = motionActive ? state.clock.elapsedTime : 0
+    material.uniforms.uInteractionDim.value = easedInteractionDim(
+      material.uniforms.uInteractionDim.value,
+      interactingRef.current,
+      delta,
+      1,
+    )
+  })
+
+  return (
+    <points key={isDark ? 'cryo-motes' : 'mist-motes'} geometry={geometry} frustumCulled={false} renderOrder={-8}>
+      <shaderMaterial
+        ref={materialRef}
+        transparent
+        depthTest
+        depthWrite={false}
+        blending={isDark ? AdditiveBlending : NormalBlending}
+        toneMapped={false}
+        uniforms={uniforms}
+        vertexShader={glacialParticleVertexShader}
+        fragmentShader={glacialParticleFragmentShader}
+      />
+    </points>
+  )
+}
+
+function GlacialStageReticle() {
+  const { colorScheme } = useAppearance()
+  const isDark = colorScheme === 'dark'
+  const lineColor = isDark ? '#7da2d4' : '#ffffff'
+  const lineOpacity = isDark ? 0.22 : 0.26
+
+  const { innerRingPoints, outerRingPoints } = useMemo(() => {
+    const makeCircle = (radius: number, segments: number): Array<[number, number, number]> => {
+      const pts: Array<[number, number, number]> = []
+      for (let i = 0; i <= segments; i += 1) {
+        const theta = (i / segments) * Math.PI * 2
+        pts.push([Math.cos(theta) * radius, 0, Math.sin(theta) * radius])
+      }
+      return pts
+    }
+    return {
+      innerRingPoints: makeCircle(1.35, 72),
+      outerRingPoints: makeCircle(2.05, 84),
+    }
+  }, [])
+
+  const tickLength = 0.18
+  const tickStart = 2.08
+  const tickEnd = tickStart + tickLength
+
+  return (
+    <group position={[0, STUDIO_FLOOR_Y + 0.004, 0]}>
+      <Line color={lineColor} lineWidth={1} opacity={lineOpacity} transparent points={innerRingPoints} />
+      <Line color={lineColor} lineWidth={1} opacity={lineOpacity * 0.65} transparent points={outerRingPoints} />
+      <Line color={lineColor} lineWidth={1} opacity={lineOpacity} transparent points={[[tickStart, 0, 0], [tickEnd, 0, 0]]} />
+      <Line color={lineColor} lineWidth={1} opacity={lineOpacity} transparent points={[[-tickStart, 0, 0], [-tickEnd, 0, 0]]} />
+      <Line color={lineColor} lineWidth={1} opacity={lineOpacity} transparent points={[[0, 0, tickStart], [0, 0, tickEnd]]} />
+      <Line color={lineColor} lineWidth={1} opacity={lineOpacity} transparent points={[[0, 0, -tickStart], [0, 0, -tickEnd]]} />
+    </group>
+  )
+}
+
 export function StudioEnvironment(props: StudioEnvironmentProps) {
   const reducedMotion = useReducedMotion()
   const motionStateRef = useRef<EnvironmentMotionState>({
@@ -628,7 +926,18 @@ export function StudioEnvironment(props: StudioEnvironmentProps) {
   return (
     <>
       {props.preset.id === 'studio' ? (
-        <WorkspaceLighting />
+        <>
+          <WorkspaceLighting />
+          <GlacialStudioBackdrop
+            interactingRef={props.interactingRef}
+            motionStateRef={motionStateRef}
+          />
+          <GlacialMistParticles
+            interactingRef={props.interactingRef}
+            motionStateRef={motionStateRef}
+          />
+          <GlacialStageReticle />
+        </>
       ) : (
         <>
           <Environment resolution={128}>

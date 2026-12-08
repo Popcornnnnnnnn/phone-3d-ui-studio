@@ -240,9 +240,15 @@ function WebPlayScene({
 export function WebPlayWorkspace({
   active = true,
   sharedRoom,
+  hideTopRightControls = false,
+  settingsOpen: controlledSettingsOpen,
+  onSettingsOpenChange,
 }: {
   active?: boolean
   sharedRoom: SharedRoomController
+  hideTopRightControls?: boolean
+  settingsOpen?: boolean
+  onSettingsOpenChange?: (open: boolean) => void
 }) {
   const appearance = usePhoneAppearance()
   const [physicsReady, setPhysicsReady] = useState(false)
@@ -252,7 +258,18 @@ export function WebPlayWorkspace({
   const [settings, setSettings] = useState<WebPlaySettings>({ ...DEFAULT_WEB_PLAY_SETTINGS })
   const [muted, setMuted] = useState(false)
   const [viewRev, setViewRev] = useState(0)
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [internalSettingsOpen, setInternalSettingsOpen] = useState(false)
+  const settingsOpen = controlledSettingsOpen ?? internalSettingsOpen
+  const setSettingsOpen = useCallback(
+    (updater: boolean | ((prev: boolean) => boolean)) => {
+      const next = typeof updater === 'function' ? updater(settingsOpen) : updater
+      onSettingsOpenChange?.(next)
+      if (controlledSettingsOpen === undefined) {
+        setInternalSettingsOpen(next)
+      }
+    },
+    [controlledSettingsOpen, onSettingsOpenChange, settingsOpen],
+  )
   const [expanded, setExpanded] = useState(false)
   const [gameStarted, setGameStarted] = useState(false)
   const [hud, setHud] = useState<HudState>({
@@ -410,7 +427,7 @@ export function WebPlayWorkspace({
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [active, driver, settings, settingsOpen])
+  }, [active, driver, setSettingsOpen, settings, settingsOpen])
 
   const updateTiltFromPointer = useCallback((clientX: number, clientY: number) => {
     const pad = padRef.current
@@ -480,46 +497,65 @@ export function WebPlayWorkspace({
         )}
       </div>
 
-      {/* Top-left floating live HUD pill */}
-      <div className="webplay-hud-top-left" role="status">
-        <span className={'webplay-status-dot' + (sharedRoom.paired ? ' is-paired' : physicsReady ? ' is-ready' : '')} aria-hidden="true" />
-        {gameStarted ? (
-          <>
-            <strong>{hud.hitCount} {hud.hitCount === 1 ? 'catch' : 'catches'}</strong>
-            <span className="webplay-hud-sep">·</span>
-            <span>{hud.ballsCount}/5 balls</span>
-          </>
-        ) : (
-          <>
-            <strong>Ready</strong>
-            <span className="webplay-hud-sep">·</span>
-            <span>Press Start game</span>
-          </>
-        )}
-        <span className="webplay-hud-sep webplay-hide-narrow">·</span>
+      {/* Subtle architectural stage corner crosshairs */}
+      <div className="stage-corner-reticles" aria-hidden="true">
+        <span className="reticle-tl" />
+        <span className="reticle-tr" />
+        <span className="reticle-bl" />
+        <span className="reticle-br" />
+      </div>
+
+      {/* Bottom-left floating telemetry HUD (keeps top-left clear for brand/tabs) */}
+      <div className="webplay-hud-bottom-left" role="status">
+        <div className="webplay-hud-status-line">
+          <span className={'webplay-status-dot' + (sharedRoom.paired ? ' is-paired' : physicsReady ? ' is-ready' : '')} aria-hidden="true" />
+          {gameStarted ? (
+            <>
+              <strong>// {hud.hitCount} {hud.hitCount === 1 ? 'catch' : 'catches'}</strong>
+              <span className="webplay-hud-sep">·</span>
+              <span>{hud.ballsCount}/5 balls</span>
+            </>
+          ) : (
+            <>
+              <strong>// Ready</strong>
+              <span className="webplay-hud-sep">·</span>
+              <span>Press Start</span>
+            </>
+          )}
+        </div>
         <span className="webplay-hud-muted webplay-hide-narrow">{statusLabel}</span>
       </div>
 
-      {/* Top-right floating Pair & Settings actions */}
-      <div className="webplay-hud-top-right">
-        <PairPhoneControl sharedRoom={sharedRoom} />
-        <button
-          type="button"
-          className="webplay-glass-pill"
-          aria-expanded={settingsOpen}
-          onClick={() => setSettingsOpen((v) => !v)}
-        >
-          Settings
-        </button>
-      </div>
+      {/* Top-right floating Pair & Settings actions when standalone */}
+      {!hideTopRightControls && (
+        <div className="webplay-hud-top-right">
+          <PairPhoneControl sharedRoom={sharedRoom} />
+          <button
+            type="button"
+            className="webplay-glass-pill igloo-bracket-btn"
+            aria-expanded={settingsOpen}
+            onClick={() => setSettingsOpen((v) => !v)}
+          >
+            Settings
+          </button>
+        </div>
+      )}
 
-      {/* Collapsible right-side glassmorphic drawer */}
+      {/* Collapsible right-side frosted architectural drawer */}
       {settingsOpen && (
         <aside className="webplay-settings-drawer" aria-label="Studio settings">
           <div className="webplay-drawer-head">
-            <h2>Studio Settings</h2>
-            <button type="button" className="webplay-icon-btn" aria-label="Close settings" onClick={() => setSettingsOpen(false)}>
-              ✕
+            <div>
+              <p className="workspace-inspector-kicker">////// Studio Settings</p>
+              <h2>Elastic Tray</h2>
+            </div>
+            <button
+              type="button"
+              className="igloo-bracket-btn inspector-close-btn"
+              aria-label="Close settings"
+              onClick={() => setSettingsOpen(false)}
+            >
+              Close
             </button>
           </div>
 

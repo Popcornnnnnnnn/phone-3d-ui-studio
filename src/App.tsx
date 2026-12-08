@@ -35,6 +35,7 @@ import { POSE_SMOOTHING_RATE } from './studio/posePresentation'
 import { studioRenderConfigurationFromSearch } from './studio/renderConfiguration'
 import { useLivePhoneSource } from './studio/useLivePhoneSource'
 import { useLocalVideoSource } from './studio/useLocalVideoSource'
+import { StudioIntroVeil } from './studio/StudioIntroVeil'
 
 type ScreenSourceMode = 'demo' | 'local' | 'capture' | 'embed' | 'live'
 type WebWorkspaceTab = 'webplay' | 'showcase' | 'local'
@@ -98,6 +99,27 @@ function formatPoseVerdict(value: PoseAccuracySnapshot['verdict']) {
   return labels[value]
 }
 
+function StudioWordmark() {
+  return (
+    <svg
+      className="studio-wordmark-svg"
+      width="132"
+      height="20"
+      viewBox="0 0 132 20"
+      fill="none"
+      role="img"
+      aria-label="PHONE 3D"
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M2 2H11.5C15.1 2 17.5 4.1 17.5 7.4C17.5 10.7 15.1 12.8 11.5 12.8H6.4V18H2V2ZM6.4 9.3H11C12.3 9.3 13.1 8.6 13.1 7.4C13.1 6.2 12.3 5.5 11 5.5H6.4V9.3ZM20.5 2H24.9V8.1H31.1V2H35.5V18H31.1V11.8H24.9V18H20.5V2ZM38.5 7.5C38.5 3.9 41.3 1.7 45.8 1.7C50.3 1.7 53.1 3.9 53.1 7.5V12.5C53.1 16.1 50.3 18.3 45.8 18.3C41.3 18.3 38.5 16.1 38.5 12.5V7.5ZM42.9 12.4C42.9 13.9 44 14.7 45.8 14.7C47.6 14.7 48.7 13.9 48.7 12.4V7.6C48.7 6.1 47.6 5.3 45.8 5.3C44 5.3 42.9 6.1 42.9 7.6V12.4ZM56.2 2H60.8L66.8 11.1V2H71.1V18H66.6L60.5 8.8V18H56.2V2ZM74.5 2H87.2V5.6H78.9V8.2H86.1V11.6H78.9V14.4H87.4V18H74.5V2ZM95.6 2H106.5C109.7 2 111.7 3.7 111.7 6.3C111.7 8 110.7 9.2 109.1 9.8C111 10.3 112.1 11.7 112.1 13.6C112.1 16.4 109.9 18.3 106.5 18.3H95.6V14.5H105.7C107 14.5 107.7 13.9 107.7 13C107.7 12.1 107 11.5 105.7 11.5H99.2V8.2H105.4C106.6 8.2 107.3 7.6 107.3 6.8C107.3 5.9 106.6 5.4 105.4 5.4H95.6V2ZM115.2 2H122.4C127.6 2 130.6 4.7 130.6 10C130.6 15.3 127.6 18 122.4 18H115.2V2ZM119.6 5.7V14.3H122.3C124.8 14.3 126.1 12.9 126.1 10C126.1 7.1 124.8 5.7 122.3 5.7H119.6Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
+
 function detectMobileBrowser(): boolean {
   if (typeof window === 'undefined') return false
   const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false
@@ -129,7 +151,19 @@ export function App() {
 
   const activeWorkspace = mode === 'mirroring' ? 'mirroring' : experience
   const [visited, setVisited] = useState(() => new Set([activeWorkspace]))
+  const [studioInspectorOpen, setStudioInspectorOpen] = useState(false)
+  const [traySettingsOpen, setTraySettingsOpen] = useState(false)
   const { appearance } = useAppearance()
+  useEffect(() => {
+    if (!studioInspectorOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.fullscreenElement) {
+        setStudioInspectorOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [studioInspectorOpen])
   const navigate = useCallback((nextMode: string, nextExperience = experience) => {
     setMode(nextMode)
     setExperience(nextExperience)
@@ -178,48 +212,117 @@ export function App() {
     )
   }
 
+  const rightDrawerOpen =
+    (webTab === 'showcase' && studioInspectorOpen) ||
+    (webTab === 'webplay' && traySettingsOpen)
+
   return (
     <div className="studio-app">
+      <StudioIntroVeil />
       <nav className="studio-mode-nav" aria-label="Studio mode">
-        <div className="studio-brand">
-          <img src="./icon-192.png" alt="" width={22} height={22} />
-          <span>Phone 3D</span>
+        <div className="studio-hud-left">
+          <div className="studio-brand">
+            <StudioWordmark />
+          </div>
+          <span className="studio-hud-kicker">// SPATIAL HARDWARE STAGE</span>
+          <div className="studio-nav-pills">
+            <button aria-pressed={webTab === 'showcase'} onClick={() => setWebTab('showcase')}>
+              01 Studio
+            </button>
+            <button aria-pressed={webTab === 'webplay'} onClick={() => setWebTab('webplay')}>
+              02 Tray
+            </button>
+            <button aria-pressed={webTab === 'local'} onClick={() => setWebTab('local')}>
+              03 ARKit
+            </button>
+          </div>
         </div>
-        <div className="studio-nav-pills">
-          <button aria-pressed={webTab === 'showcase'} onClick={() => setWebTab('showcase')}>
-            3D Studio
-          </button>
-          <button aria-pressed={webTab === 'webplay'} onClick={() => setWebTab('webplay')}>
-            Elastic Tray
-          </button>
-          <button aria-pressed={webTab === 'local'} onClick={() => setWebTab('local')}>
-            Local ARKit (Pro)
-          </button>
+        <div className="studio-hud-right">
+          <div className="studio-hud-actions">
+            {(webTab === 'showcase' || webTab === 'webplay') && (
+              <PairPhoneControl sharedRoom={sharedRoom} />
+            )}
+            {webTab === 'showcase' && (
+              <button
+                type="button"
+                className="igloo-bracket-btn"
+                aria-expanded={studioInspectorOpen}
+                onClick={() => setStudioInspectorOpen((v) => !v)}
+              >
+                Controls
+              </button>
+            )}
+            {webTab === 'webplay' && (
+              <button
+                type="button"
+                className="igloo-bracket-btn"
+                aria-expanded={traySettingsOpen}
+                onClick={() => setTraySettingsOpen((v) => !v)}
+              >
+                Settings
+              </button>
+            )}
+            <label className="appearance-picker igloo-bracket-btn">
+              <span>Theme</span>
+              <select
+                aria-label="Theme"
+                value={appearance}
+                onChange={(event) => {
+                  const value = event.target.value as Appearance
+                  window.phoneStudioSetAppearance(value)
+                  const url = new URL(location.href)
+                  url.searchParams.set('appearance', value)
+                  history.replaceState(null, '', url)
+                }}
+              >
+                <option value="light">Mist</option>
+                <option value="dark">Cryo</option>
+                <option value="system">Auto</option>
+              </select>
+            </label>
+          </div>
+          <div
+            className={
+              'studio-manifesto' +
+              (rightDrawerOpen || webTab === 'local' ? ' is-hidden' : '')
+            }
+            aria-hidden={rightDrawerOpen || webTab === 'local'}
+          >
+            <p className="studio-manifesto-title">////// Stage Manifesto</p>
+            <p className="studio-manifesto-copy">
+              {webTab === 'webplay'
+                ? '120 Hz Rapier physics on live 3D phone glass, solo or QR-paired.'
+                : 'Interactive 3D iPhone UI & live spatial sensor playground.'}
+            </p>
+          </div>
         </div>
-        <label className="appearance-picker">Theme
-          <select value={appearance} onChange={(event) => {
-            const value = event.target.value as Appearance
-            window.phoneStudioSetAppearance(value)
-            const url = new URL(location.href)
-            url.searchParams.set('appearance', value)
-            history.replaceState(null, '', url)
-          }}>
-            <option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option>
-          </select>
-        </label>
       </nav>
       {webTab === 'webplay' ? (
-        <WebPlayWorkspace active sharedRoom={sharedRoom} />
+        <WebPlayWorkspace
+          active
+          sharedRoom={sharedRoom}
+          hideTopRightControls
+          settingsOpen={traySettingsOpen}
+          onSettingsOpenChange={setTraySettingsOpen}
+        />
       ) : webTab === 'showcase' ? (
-        <MirroringApp active defaultSourceMode="demo" sharedRoom={sharedRoom} />
+        <MirroringApp
+          active
+          defaultSourceMode="demo"
+          sharedRoom={sharedRoom}
+          overlayMode
+          inspectorOpen={studioInspectorOpen}
+          onInspectorOpenChange={setStudioInspectorOpen}
+          hideViewportPairControl
+        />
       ) : (
-        <>
+        <div className="local-arkit-shell">
           <div className="spatial-experience-nav" role="group" aria-label="Local Mac bridge workspace">
             <button aria-pressed={mode === 'spatial'} onClick={() => navigate('spatial', 'marble')}>Local Elastic Tray</button>
             <button aria-pressed={mode === 'mirroring'} onClick={() => navigate('mirroring')}>Local Mirroring</button>
           </div>
           {mode === 'spatial' ? <SpatialExperience experience={experience} onExperienceChange={(value) => navigate('spatial', value)} showNavigation /> : <MirroringApp />}
-        </>
+        </div>
       )}
     </div>
   )
@@ -229,10 +332,18 @@ function MirroringApp({
   active = true,
   defaultSourceMode = 'live',
   sharedRoom,
+  overlayMode = false,
+  inspectorOpen = true,
+  onInspectorOpenChange,
+  hideViewportPairControl = false,
 }: {
   active?: boolean
   defaultSourceMode?: ScreenSourceMode
   sharedRoom?: SharedRoomController
+  overlayMode?: boolean
+  inspectorOpen?: boolean
+  onInspectorOpenChange?: (open: boolean) => void
+  hideViewportPairControl?: boolean
 }) {
   const [presetId, setPresetId] = useState('studio')
   const [animate, setAnimate] = useState(true)
@@ -402,10 +513,100 @@ function MirroringApp({
         )
       : null
 
+  const stageStatusText = pairedVideoActive
+    ? 'Phone Paired · Live screen'
+    : sourceMode === 'demo'
+      ? webPairedPose ? 'Phone Paired · Demo' : 'Interactive Demo'
+      : sourceMode === 'local'
+        ? webPairedPose ? 'Phone Paired · Local video' : sourceReady ? 'Local video' : 'Preview'
+        : sourceMode === 'capture'
+          ? webPairedPose ? 'Phone Paired · Shared Tab' : sourceReady ? 'Shared Tab' : 'Preview'
+          : sourceMode === 'embed'
+            ? webPairedPose ? 'Phone Paired · Web / Figma' : sourceReady ? 'Web / Figma' : 'Preview'
+            : livePhone.screenStale ? 'Screen paused' : sourceReady ? 'Live screen' : 'Preview'
+  const stageLive =
+    sourceMode === 'demo' ||
+    webPairedPose ||
+    (sourceReady && (sourceMode !== 'live' || !livePhone.screenStale))
+
   return (
     <main className="workspace-shell mirroring-workspace">
-      <div className="workspace-content">
-        <SpatialViewport label="Interactive 3D phone viewport" onReset={() => setCameraResetRevision((value) => value + 1)} controls={null}>
+      <div className={overlayMode ? 'workspace-content is-overlay' : 'workspace-content'}>
+        <SpatialViewport
+          label="Interactive 3D phone viewport"
+          onReset={() => setCameraResetRevision((value) => value + 1)}
+          controls={null}
+          renderToolbar={
+            overlayMode
+              ? ({ expanded, desktop, toggleFullscreen }) => (
+                  <div className="studio-quick-bar" role="toolbar" aria-label="Quick studio controls">
+                    <div className="studio-quick-group" role="group" aria-label="Quick source">
+                      {([
+                        ['demo', 'Demo'],
+                        ['local', 'MP4'],
+                        ['capture', 'Tab'],
+                        ['embed', 'Web'],
+                        ['live', 'Phone'],
+                      ] as const).map(([item, label]) => (
+                        <button
+                          key={item}
+                          type="button"
+                          className={item === sourceMode ? 'is-active' : ''}
+                          disabled={pairedVideoActive && item !== 'live'}
+                          aria-pressed={item === sourceMode}
+                          onClick={() => {
+                            setSourceMode(item)
+                            if (item !== 'demo') onInspectorOpenChange?.(true)
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="studio-quick-divider" aria-hidden="true" />
+                    <div className="studio-quick-group" role="group" aria-label="Quick view">
+                      {([
+                        ['hero', 'Hero'],
+                        ['front', 'Front'],
+                        ['side', 'Side'],
+                        ['back', 'Back'],
+                      ] as const).map(([item, label]) => (
+                        <button
+                          key={item}
+                          type="button"
+                          className={item === view ? 'is-active' : ''}
+                          aria-pressed={item === view}
+                          onClick={() => {
+                            setView(item)
+                            if (item === 'side') setShowGrid(true)
+                            setCameraResetRevision((value) => value + 1)
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="studio-quick-divider studio-hide-narrow" aria-hidden="true" />
+                    <div className="studio-quick-group studio-hide-narrow">
+                      <button
+                        type="button"
+                        onClick={() => setCameraResetRevision((value) => value + 1)}
+                      >
+                        Reset
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={expanded}
+                        onClick={toggleFullscreen}
+                      >
+                        {desktop ? (expanded ? 'Restore' : 'Expand') : (expanded ? 'Exit' : 'Expand')}
+                      </button>
+                    </div>
+                  </div>
+                )
+              : undefined
+          }
+        >
           <StudioScene
             active={active}
             preset={preset}
@@ -462,26 +663,64 @@ function MirroringApp({
             renderConfiguration={renderConfiguration}
             useTabletopStandard={sourceMode === 'live' || webPairedPose}
           />
-          <WorkspaceStatus live={sourceMode === 'demo' || webPairedPose || (sourceReady && (sourceMode !== 'live' || !livePhone.screenStale))}>
-            {pairedVideoActive
-              ? 'Phone Paired · Live screen'
-              : sourceMode === 'demo'
-                ? webPairedPose ? 'Phone Paired · Demo' : 'Interactive Demo'
-                : sourceMode === 'local'
-                  ? webPairedPose ? 'Phone Paired · Local video' : sourceReady ? 'Local video' : 'Preview'
-                  : sourceMode === 'capture'
-                    ? webPairedPose ? 'Phone Paired · Shared Tab' : sourceReady ? 'Shared Tab' : 'Preview'
-                    : sourceMode === 'embed'
-                      ? webPairedPose ? 'Phone Paired · Web / Figma' : sourceReady ? 'Web / Figma' : 'Preview'
-                      : livePhone.screenStale ? 'Screen paused' : sourceReady ? 'Live screen' : 'Preview'}
-          </WorkspaceStatus>
-          {sharedRoom && (
+          {overlayMode && (
+            <div className="stage-corner-reticles" aria-hidden="true">
+              <span className="reticle-tl" />
+              <span className="reticle-tr" />
+              <span className="reticle-bl" />
+              <span className="reticle-br" />
+            </div>
+          )}
+          {overlayMode ? (
+            <div className="studio-hud-bottom-left">
+              <WorkspaceStatus live={stageLive}>
+                {`// ${stageStatusText}`}
+              </WorkspaceStatus>
+              <span className="studio-hud-hint">Drag to orbit · Scroll to zoom</span>
+              <button
+                type="button"
+                className="studio-hud-motion-btn"
+                disabled={sourceMode === 'live' || webPairedPose}
+                onClick={() => setAnimate((value) => !value)}
+              >
+                <span
+                  className={
+                    'studio-motion-bars' +
+                    (webPairedPose || sourceMode === 'live' || animate ? ' is-active' : '')
+                  }
+                  aria-hidden="true"
+                >
+                  <i /><i /><i />
+                </span>
+                <span>
+                  Motion:{' '}
+                  {webPairedPose || sourceMode === 'live'
+                    ? 'Live'
+                    : animate
+                      ? 'On'
+                      : 'Off'}
+                </span>
+              </button>
+            </div>
+          ) : (
+            <WorkspaceStatus live={stageLive}>
+              {stageStatusText}
+            </WorkspaceStatus>
+          )}
+          {sharedRoom && !hideViewportPairControl && (
             <div className="studio-viewport-actions">
               <PairPhoneControl sharedRoom={sharedRoom} />
             </div>
           )}
         </SpatialViewport>
-        <WorkspaceInspector title="3D Studio" description="Catch live phone movement and screen feeds, preview interactive UIs, or play a local recording.">
+        <WorkspaceInspector
+          title="3D Studio"
+          kicker={overlayMode ? '////// 3D Studio' : undefined}
+          description="Catch live phone movement and screen feeds, preview interactive UIs, or play a local recording."
+          drawer={overlayMode}
+          open={overlayMode ? inspectorOpen : true}
+          onClose={overlayMode && onInspectorOpenChange ? () => onInspectorOpenChange(false) : undefined}
+        >
           {sourceMode === 'live' && !livePhone.stats.phones && (
             <WorkspaceConnection description="Pair your iPhone or Android app, then start screen sharing." />
           )}
@@ -495,7 +734,7 @@ function MirroringApp({
               </p>
             )}
           <section className="workspace-section">
-            <h2>Screen source</h2>
+            <h2>/// Screen Source</h2>
             {sourceReady && <p className="workspace-notice">{sourceStatus}</p>}
             <div className="view-switcher" role="group" aria-label="Screen source mode" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(78px, 1fr))' }}>
               {([
@@ -755,7 +994,7 @@ function MirroringApp({
           </section>
 
           <section className="workspace-section">
-            <h2>View</h2>
+            <h2>/// Camera View</h2>
             <div className="view-switcher model-views" role="group" aria-label="Model review view">
               {([
                 ['calibration', 'Calibration'],
@@ -787,7 +1026,7 @@ function MirroringApp({
           <DeviceAppearancePicker appearance={appearance} />
 
           <details className="workspace-disclosure">
-            <summary>Scene</summary>
+            <summary>/// Scene</summary>
             <label className="workspace-select-row">Background<select value={presetId} onChange={(event) => setPresetId(event.target.value)}>
               {studioPresets.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select></label>
@@ -797,7 +1036,6 @@ function MirroringApp({
                 role="switch"
                 type="button"
                 aria-checked={ambientMotion}
-                disabled={preset.id === 'studio'}
                 onClick={() => setAmbientMotion((value) => !value)}
               >
                 <span>Ambient motion</span>
@@ -827,7 +1065,7 @@ function MirroringApp({
           </details>
 
           <details className="workspace-disclosure">
-            <summary>Motion</summary>
+            <summary>/// Motion</summary>
             <span className={sourceMode !== 'live' || (livePhone.poseReady && !livePhone.poseStale) ? 'chip ready' : 'chip'}>
               {sourceMode !== 'live'
                 ? webPairedPose
@@ -1071,7 +1309,7 @@ function MirroringApp({
 
           {sourceMode === 'live' && (
             <details className="workspace-disclosure">
-              <summary>Diagnostics</summary>
+              <summary>/// Diagnostics</summary>
               <details className="workspace-disclosure workspace-subdetails"><summary>Stream details</summary>
               <dl className="live-stats">
                 <div><dt>Phone</dt><dd>{livePhone.stats.phones ? 'Connected' : 'Waiting'}</dd></div>
@@ -1295,7 +1533,7 @@ function MirroringApp({
           )}
 
           <details className="workspace-disclosure metrics">
-            <summary>Device details</summary>
+            <summary>/// Device Details</summary>
             <dl>
               <div>
                 <dt>Model</dt>

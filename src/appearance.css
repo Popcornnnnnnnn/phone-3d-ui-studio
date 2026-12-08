@@ -1,5 +1,6 @@
 :root {
   color-scheme: dark light;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --scrollbar-thumb-color: rgb(255 255 255 / 24%);
   --scrollbar-track-color: transparent;
   accent-color: var(--accent);
@@ -26,57 +27,73 @@
   }
 }
 
+/* Cryo Dark Mode — deep arctic telemetry console */
 :root,
 :root[data-color-scheme="dark"] {
   color-scheme: dark;
-  --scrollbar-thumb-color: rgb(255 255 255 / 22%);
-  --app-background: #0a0b0e;
-  --surface: #13151b;
-  --surface-secondary: #1b1e26;
-  --surface-hover: #232732;
-  --surface-pressed: #2b303d;
-  --surface-floating: rgb(18 20 26 / 78%);
-  --surface-glass-border: rgb(255 255 255 / 10%);
-  --text-primary: #f4f5f8;
-  --text-secondary: #9aa1b0;
-  --text-tertiary: #6d7484;
-  --border: rgb(255 255 255 / 9%);
-  --border-strong: rgb(255 255 255 / 18%);
-  --accent: #4be89d;
-  --accent-hover: #6cf0b0;
-  --accent-pressed: #34d186;
-  --accent-text: #062114;
-  --selection: rgb(75 232 157 / 14%);
-  --selection-text: #7df2b8;
+  --scrollbar-thumb-color: rgb(206 222 245 / 24%);
+  --app-background: #0f131b;
+  --surface: #141a25;
+  --surface-secondary: rgb(24 31 44 / 86%);
+  --surface-hover: rgb(32 41 58 / 94%);
+  --surface-pressed: rgb(42 53 74 / 98%);
+  --surface-floating: rgb(17 22 32 / 84%);
+  --surface-glass-border: rgb(206 222 245 / 22%);
+  --text-primary: #f1f4f9;
+  --text-secondary: #a1aab7;
+  --text-tertiary: #67707e;
+  --border: rgb(186 206 232 / 13%);
+  --border-strong: rgb(206 222 245 / 28%);
+  --hud-ink: #ffffff;
+  --hud-kicker: #7b869b;
+  --hud-muted: #a1aab7;
+  --hud-bracket: rgb(255 255 255 / 62%);
+  --hud-shadow: 0 1px 12px rgb(0 0 0 / 55%);
+  --hud-glow: 0 0 16px rgb(200 225 255 / 38%);
+  --accent: #e6eefb;
+  --accent-hover: #ffffff;
+  --accent-pressed: #ceddf5;
+  --accent-text: #0f1420;
+  --selection: rgb(206 226 255 / 14%);
+  --selection-text: #ffffff;
+  --live-dot: #9fd3ff;
   --error: #ff8e80;
-  --canvas-background: #0b0d12;
-  --shadow: rgb(0 0 0 / 48%);
+  --canvas-background: #0f131b;
+  --shadow: rgb(0 0 0 / 52%);
   accent-color: var(--accent);
 }
 
+/* Mist Light Mode — glacial slate-mist field + frosted ice architectural surfaces */
 :root[data-color-scheme="light"] {
   color-scheme: light;
-  --scrollbar-thumb-color: rgb(24 26 31 / 22%);
-  --app-background: #f5f4f0;
-  --surface: #ffffff;
-  --surface-secondary: #eceae4;
-  --surface-hover: #e3e0d8;
-  --surface-pressed: #d7d3ca;
-  --surface-floating: rgb(255 255 255 / 82%);
-  --surface-glass-border: rgb(24 26 31 / 9%);
-  --text-primary: #181a1f;
-  --text-secondary: #5c616d;
-  --text-tertiary: #848995;
-  --border: rgb(24 26 31 / 9%);
-  --border-strong: rgb(24 26 31 / 18%);
-  --accent: #167c4f;
-  --accent-hover: #116640;
-  --accent-pressed: #0d5233;
-  --accent-text: #ffffff;
-  --selection: rgb(22 124 79 / 12%);
-  --selection-text: #116640;
+  --scrollbar-thumb-color: rgb(38 46 64 / 26%);
+  --app-background: #9ea5b2;
+  --surface: #e8edf5;
+  --surface-secondary: rgb(225 232 243 / 78%);
+  --surface-hover: rgb(216 225 238 / 90%);
+  --surface-pressed: rgb(202 213 229 / 96%);
+  --surface-floating: rgb(236 241 248 / 82%);
+  --surface-glass-border: rgb(38 46 64 / 20%);
+  --text-primary: #1a2030;
+  --text-secondary: #444e64;
+  --text-tertiary: #5d6880;
+  --border: rgb(38 46 64 / 15%);
+  --border-strong: rgb(38 46 64 / 30%);
+  --hud-ink: #ffffff;
+  --hud-kicker: #3c3c54;
+  --hud-muted: rgb(255 255 255 / 84%);
+  --hud-bracket: rgb(255 255 255 / 80%);
+  --hud-shadow: 0 1px 12px rgb(34 43 62 / 30%);
+  --hud-glow: 0 0 18px rgb(255 255 255 / 50%);
+  --accent: #253048;
+  --accent-hover: #192235;
+  --accent-pressed: #101726;
+  --accent-text: #f5f8fd;
+  --selection: rgb(37 48 72 / 14%);
+  --selection-text: #141c2e;
+  --live-dot: #ffffff;
   --error: #b63c35;
-  --canvas-background: #f3f2ee;
-  --shadow: rgb(25 28 36 / 10%);
+  --canvas-background: #9ea5b2;
+  --shadow: rgb(22 29 44 / 18%);
   accent-color: var(--accent);
 }
