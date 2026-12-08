@@ -188,24 +188,61 @@
   animation: pairPulse 2s ease-out infinite;
 }
 
-.pair-guide-callout {
+.pair-callout-anchor {
   position: relative;
-  width: min(332px, calc(100vw - 48px));
+  display: inline-flex;
+  align-items: center;
+}
+
+.lang-toggle-btn {
+  gap: 3px !important;
+  padding-inline: 10px !important;
+}
+
+.lang-toggle-btn span {
+  opacity: 0.56;
+  transition: opacity 120ms ease;
+}
+
+.lang-toggle-btn span.is-active {
+  opacity: 1;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lang-toggle-btn .lang-sep {
+  opacity: 0.35;
+}
+
+.pair-guide-callout {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 0;
+  z-index: 28;
+  width: min(316px, calc(100vw - 48px));
   padding: 12px 13px;
   border-radius: 2px;
   border: 1px solid rgb(255 255 255 / 34%);
-  background: rgb(18 25 38 / 84%);
+  background: rgb(18 25 38 / 88%);
   backdrop-filter: blur(22px) saturate(145%);
   box-shadow: 0 18px 48px rgb(8 12 20 / 34%);
   color: #ffffff;
   font-family: var(--font-mono);
   text-align: left;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.studio-hud-actions:has(.studio-select .is-open) .pair-guide-callout {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px);
 }
 
 .pair-guide-callout-arrow {
   position: absolute;
   top: -6px;
-  left: 58px;
+  left: 48px;
   width: 10px;
   height: 10px;
   transform: rotate(45deg);
@@ -437,7 +474,7 @@
   .spatial-footer span { display: none; }
 }
 
-@media(max-width: 780px) {
+@media(max-width: 900px) {
   .pair-guide-callout { display: none; }
 }
 

@@ -497,6 +497,7 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-align: center;
+  white-space: nowrap;
   color: var(--text-tertiary);
 }
 

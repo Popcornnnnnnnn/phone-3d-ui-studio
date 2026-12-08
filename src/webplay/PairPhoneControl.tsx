@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { formatRoomCode } from '../../shared/webPlayProtocol.mjs'
+import { useI18n } from '../i18n'
 import { NativeDialog } from './NativeDialog'
 import { QrCodeSvg } from './QrCodeSvg'
 import type { SharedRoomController } from './useSharedRoom'
@@ -17,6 +18,7 @@ export function PairPhoneControl({
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
+  const { locale, t } = useI18n()
   const [internalOpen, setInternalOpen] = useState(false)
   const qrOpen = controlledOpen ?? internalOpen
   const setQrOpen = useCallback(
@@ -39,12 +41,14 @@ export function PairPhoneControl({
   }, [])
 
   const pairUrl = useMemo(() => {
-    if (typeof window === 'undefined') return `https://phone3d.popcornnn.xyz/?pair=${sharedRoom.roomCode}`
+    if (typeof window === 'undefined') {
+      return `https://phone3d.popcornnn.xyz/?pair=${sharedRoom.roomCode}&lang=${locale}`
+    }
     const u = new URL(window.location.href)
-    u.search = `?pair=${sharedRoom.roomCode}`
+    u.search = `?pair=${sharedRoom.roomCode}&lang=${locale}`
     u.hash = ''
     return u.toString()
-  }, [sharedRoom.roomCode])
+  }, [locale, sharedRoom.roomCode])
 
   const isLoopbackHost = useMemo(() => {
     if (typeof window === 'undefined') return false
@@ -78,21 +82,21 @@ export function PairPhoneControl({
 
   const buttonLabel = isConnected
     ? sharedRoom.status === 'paired-p2p'
-      ? 'Paired · P2P'
-      : 'Paired · Relay'
-    : 'Pair Phone'
+      ? t.pairedP2P
+      : t.pairedRelay
+    : t.pairPhone
 
   const statusText = isConnected
-    ? `CONNECTED · ${sharedRoom.status === 'paired-p2p' ? 'DIRECT P2P' : 'CLOUD RELAY'}${peerLabel ? ` · ${peerLabel.toUpperCase()}` : ''}`
+    ? `${sharedRoom.status === 'paired-p2p' ? t.pairStatusConnectedP2P : t.pairStatusConnectedRelay}${peerLabel ? ` · ${peerLabel.toUpperCase()}` : ''}`
     : sharedRoom.status === 'replaced'
-      ? 'ROOM REPLACED BY ANOTHER SESSION'
+      ? t.pairStatusReplaced
       : sharedRoom.status === 'unavailable'
-        ? 'SIGNALING SERVER UNREACHABLE'
+        ? t.pairStatusUnavailable
         : sharedRoom.status === 'closed'
-          ? 'ROOM DISCONNECTED'
+          ? t.pairStatusClosed
           : sharedRoom.status === 'connecting' || sharedRoom.status === 'idle'
-            ? 'CONNECTING TO SIGNALING SERVER…'
-            : `WAITING FOR PHONE SCAN · ROOM ${formatRoomCode(sharedRoom.roomCode)}`
+            ? t.pairStatusConnecting
+            : `${t.pairStatusWaiting} ${formatRoomCode(sharedRoom.roomCode)}`
 
   return (
     <>
@@ -119,7 +123,7 @@ export function PairPhoneControl({
 
       <NativeDialog
         open={qrOpen}
-        title="////// Pair Your Phone"
+        title={t.pairModalTitle}
         className="pair-guide-dialog"
         onClose={() => setQrOpen(false)}
       >
@@ -138,46 +142,44 @@ export function PairPhoneControl({
         </div>
 
         <ol className="pair-guide-stepper" aria-label="Pairing steps">
-          <li className={isConnected ? 'is-done' : 'is-active'}>01 · Scan QR</li>
-          <li className={isConnected ? 'is-done' : ''}>02 · Allow Motion</li>
-          <li className={isConnected ? 'is-done' : ''}>03 · Live Control</li>
+          <li className={isConnected ? 'is-done' : 'is-active'}>{t.pairStep1}</li>
+          <li className={isConnected ? 'is-done' : ''}>{t.pairStep2}</li>
+          <li className={isConnected ? 'is-done' : ''}>{t.pairStep3}</li>
         </ol>
 
         <div className="pair-guide-grid">
           <div className="pair-guide-qr-col">
             <div className="webplay-dialog-qr">
-              <QrCodeSvg value={pairUrl} size={184} label="Large QR pairing code" />
+              <QrCodeSvg value={pairUrl} size={184} label={t.pairQrLabel} />
               <div className="webplay-room-code">{formatRoomCode(sharedRoom.roomCode)}</div>
             </div>
-            <p className="pair-guide-caption">
-              No app install required · Mobile browser WebRTC
-            </p>
+            <p className="pair-guide-caption">{t.pairCaption}</p>
           </div>
 
           <div className="pair-guide-steps-col">
-            <h2 className="pair-guide-subhead">/// How To Connect</h2>
+            <h2 className="pair-guide-subhead">{t.pairHowTo}</h2>
             <ol className="pair-guide-steps">
               <li>
-                <strong>01 · Scan QR Code</strong>
-                <span>Point your iPhone Camera or Android scanner at this code (or send the copied link).</span>
+                <strong>{t.pairGuide1Title}</strong>
+                <span>{t.pairGuide1Body}</span>
               </li>
               <li>
-                <strong>02 · Allow Motion Access</strong>
-                <span>Tap Enable Motion &amp; Connect on your phone to stream 60 Hz gyroscope tilt.</span>
+                <strong>{t.pairGuide2Title}</strong>
+                <span>{t.pairGuide2Body}</span>
               </li>
               <li>
-                <strong>03 · Tilt &amp; Control Live</strong>
+                <strong>{t.pairGuide3Title}</strong>
                 <span>
                   {activeMode === 'webplay'
-                    ? 'Tilt your phone to roll the marble and flick upward to toss.'
-                    : 'Rotate the 3D device live, auto-match your phone hardware, and switch screens remotely.'}
+                    ? t.pairGuide3BodyTray
+                    : t.pairGuide3BodyShowcase}
                 </span>
               </li>
             </ol>
             {isLoopbackHost && (
               <p className="pair-guide-loopback">
-                <strong>// Local Preview Notice:</strong> Loopback host{' '}
-                <code>{window.location.hostname}</code> only resolves on this Mac. For a real phone scan, open the LAN / HTTPS deploy URL (iOS gyro sensors require HTTPS).
+                <strong>{t.pairLoopbackTitle}</strong> {t.pairLoopbackBodyA}{' '}
+                <code>{window.location.hostname}</code> {t.pairLoopbackBodyB}
               </p>
             )}
           </div>
@@ -185,10 +187,10 @@ export function PairPhoneControl({
 
         <div className="webplay-dialog-actions">
           <button type="button" onClick={() => void handleCopyLink()}>
-            {copied ? 'Copied link' : 'Copy URL'}
+            {copied ? t.copiedLink : t.copyUrl}
           </button>
           <button type="button" onClick={sharedRoom.regenerateRoom}>
-            New code
+            {t.newCode}
           </button>
           <button
             type="button"
@@ -196,7 +198,7 @@ export function PairPhoneControl({
             autoFocus
             onClick={() => setQrOpen(false)}
           >
-            {isConnected ? 'Start Controlling' : 'Done'}
+            {isConnected ? t.startControlling : t.done}
           </button>
         </div>
       </NativeDialog>

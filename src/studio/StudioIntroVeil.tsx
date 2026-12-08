@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { useI18n } from '../i18n'
 
 /** Non-blocking web-only stage reveal inspired by terminal boot sequences. */
 export function StudioIntroVeil() {
+  const { t } = useI18n()
   const [phase, setPhase] = useState<'visible' | 'fading' | 'done'>(() => {
     if (typeof window === 'undefined') return 'done'
     const isDesktop = document.documentElement.dataset.desktop === 'true'
@@ -27,8 +29,8 @@ export function StudioIntroVeil() {
       aria-hidden="true"
     >
       <div className="studio-intro-card">
-        <span className="studio-intro-line">PHONE 3D // INITIALIZING STAGE</span>
-        <span className="studio-intro-sub">WEBRTC · RAPIER 3D · SPATIAL STAGE</span>
+        <span className="studio-intro-line">{t.introLine}</span>
+        <span className="studio-intro-sub">{t.introSub}</span>
       </div>
     </div>
   )

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useI18n } from '../i18n'
 import './workspace.css'
 
 export function WorkspaceInspector({
@@ -18,6 +19,7 @@ export function WorkspaceInspector({
   onClose?: () => void
   kicker?: string
 }) {
+  const { t } = useI18n()
   const indicator = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -45,10 +47,10 @@ export function WorkspaceInspector({
             <button
               type="button"
               className="igloo-bracket-btn inspector-close-btn"
-              aria-label="Close controls"
+              aria-label={t.closeControls}
               onClick={onClose}
             >
-              Close
+              {t.close}
             </button>
           )}
         </div>

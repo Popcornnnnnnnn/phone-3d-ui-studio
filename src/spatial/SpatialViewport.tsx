@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useI18n } from '../i18n'
 
 export interface ViewportToolbarContext {
   expanded: boolean
@@ -32,6 +33,7 @@ function ViewportToolbarSlot({
 
 /** Expands the existing canvas in place, preserving its camera and live connection. */
 export function SpatialViewport({ label, children, onReset, controls, renderToolbar }: Props) {
+  const { t } = useI18n()
   const desktop = document.documentElement.dataset.desktop === 'true'
   const element = useRef<HTMLElement>(null)
   const nativeFullscreen = useRef(false)
@@ -100,22 +102,22 @@ export function SpatialViewport({ label, children, onReset, controls, renderTool
               className="igloo-bracket-btn"
               aria-pressed={expanded}
               onClick={handleToggleFullscreen}
-              title="Exit full screen (Esc)"
+              title={t.escToExit}
             >
-              {desktop ? 'Restore' : 'Exit'}
+              {desktop ? t.restore : t.exit}
             </button>
           </div>
         )}
       </>
     ) : (
       <div className="spatial-viewport-toolbar">
-        <span className="spatial-navigation-hint">Drag to orbit · scroll to zoom</span>
-        <button onClick={onReset}>Reset view</button>
-        <button aria-pressed={expanded} onClick={() => void toggleFullscreen()} title={expanded ? 'Exit full screen (Esc)' : 'Expand the 3D workspace'}>
-          {desktop ? expanded ? 'Restore view' : 'Expand view' : expanded ? 'Exit full screen' : 'Full screen'}
+        <span className="spatial-navigation-hint">{t.dragOrbitZoom}</span>
+        <button onClick={onReset}>{t.resetView}</button>
+        <button aria-pressed={expanded} onClick={() => void toggleFullscreen()} title={expanded ? t.escToExit : t.expandView}>
+          {desktop ? expanded ? t.restoreView : t.expandView : expanded ? t.exitFullScreen : t.fullScreen}
         </button>
       </div>
     )}
-    {expanded && controls && <div className="spatial-fullscreen-controls" aria-label="Fullscreen controls">{controls}<span className="spatial-fullscreen-exit-hint">Esc to exit</span></div>}
+    {expanded && controls && <div className="spatial-fullscreen-controls" aria-label="Fullscreen controls">{controls}<span className="spatial-fullscreen-exit-hint">{t.escToExit}</span></div>}
   </section>
 }

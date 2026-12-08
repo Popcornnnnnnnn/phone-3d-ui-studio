@@ -1,6 +1,6 @@
 :root {
   color-scheme: dark light;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-mono: "IBM Plex Mono", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --scrollbar-thumb-color: rgb(255 255 255 / 24%);
   --scrollbar-track-color: transparent;
   accent-color: var(--accent);

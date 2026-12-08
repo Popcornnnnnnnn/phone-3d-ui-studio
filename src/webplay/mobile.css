@@ -32,22 +32,29 @@
 }
 
 .mobile-play-title strong {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mobile-play-title span {
-  font-size: 10.5px;
+  font-size: 10px;
   color: rgb(255 255 255 / 72%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mobile-play-header-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex: none;
 }
 
 .mobile-play-stage {
@@ -163,10 +170,15 @@
 }
 
 .mobile-play-header-actions button {
-  padding: 6px 9px;
+  padding: 6px 8px;
   font-size: 11px;
   white-space: nowrap;
   min-inline-size: auto;
+}
+
+.mobile-play-header-actions button.mobile-lang-btn {
+  padding: 6px 7px;
+  min-inline-size: 34px;
 }
 
 .mobile-play-bar button {
@@ -175,6 +187,37 @@
   padding: 8px 6px;
   font-size: 11px;
   white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .mobile-play-header {
+    padding: 10px 10px;
+    gap: 8px;
+  }
+
+  .mobile-play-title strong {
+    font-size: 11.5px;
+    letter-spacing: 0.02em;
+  }
+
+  .mobile-play-header-actions {
+    gap: 4px;
+  }
+
+  .mobile-play-header-actions button {
+    padding: 6px 7px;
+    font-size: 10.5px;
+  }
+
+  .mobile-play-bar {
+    padding: 8px 8px max(10px, env(safe-area-inset-bottom, 10px));
+    gap: 6px;
+  }
+
+  .mobile-play-bar button {
+    padding: 8px 4px;
+    font-size: 10.5px;
+  }
 }
 
 .mobile-gate-card button:not(.is-primary) {

@@ -29,6 +29,7 @@ import { fittedPhoneDisplayMetrics } from '../model/publicPhoneAssets'
 import { usePhoneAppearance } from '../model/usePhoneAppearance'
 import { SpatialPhoneModel } from '../spatial/SpatialPhoneModel'
 import { WorkspaceGrid } from '../spatial/WorkspaceGrid'
+import { useI18n } from '../i18n'
 import { StudioSelect } from '../workspace/StudioSelect'
 import { WorkspaceLighting } from '../workspace/WorkspaceLighting'
 import { DeviceAppearancePicker } from './DeviceAppearancePicker'
@@ -251,6 +252,7 @@ export function WebPlayWorkspace({
   settingsOpen?: boolean
   onSettingsOpenChange?: (open: boolean) => void
 }) {
+  const { locale, t } = useI18n()
   const appearance = usePhoneAppearance()
   const [physicsReady, setPhysicsReady] = useState(false)
   const [physicsError, setPhysicsError] = useState<string | null>(null)
@@ -464,12 +466,12 @@ export function WebPlayWorkspace({
   }, [expanded])
 
   const statusLabel = sharedRoom.status === 'paired-p2p'
-    ? 'Phone Paired · P2P'
+    ? t.trayStatusP2P
     : sharedRoom.status === 'paired-relay'
-      ? 'Phone Paired · Relay'
+      ? t.trayStatusRelay
       : sharedRoom.status === 'replaced'
-        ? 'Room replaced · Generate new code'
-        : 'Solo · Drag pad or Keys'
+        ? t.trayStatusReplaced
+        : t.trayStatusSolo
 
   return (
     <main ref={stageRef} className={'webplay-stage-shell' + (expanded ? ' is-expanded' : '')} aria-label="Online 3D Elastic Tray">
@@ -493,7 +495,7 @@ export function WebPlayWorkspace({
           </Canvas>
         ) : (
           <div className="webplay-stage-loading">
-            {physicsError ?? 'Loading 120 Hz Rapier physics…'}
+            {physicsError ?? t.trayLoading}
           </div>
         )}
       </div>
@@ -512,15 +514,15 @@ export function WebPlayWorkspace({
           <span className={'webplay-status-dot' + (sharedRoom.paired ? ' is-paired' : physicsReady ? ' is-ready' : '')} aria-hidden="true" />
           {gameStarted ? (
             <>
-              <strong>// {hud.hitCount} {hud.hitCount === 1 ? 'catch' : 'catches'}</strong>
+              <strong>// {hud.hitCount} {hud.hitCount === 1 ? t.trayCatchSingular : t.trayCatchPlural}</strong>
               <span className="webplay-hud-sep">·</span>
-              <span>{hud.ballsCount}/5 balls</span>
+              <span>{hud.ballsCount}/5 {t.trayBalls}</span>
             </>
           ) : (
             <>
-              <strong>// Ready</strong>
+              <strong>{t.trayReady}</strong>
               <span className="webplay-hud-sep">·</span>
-              <span>Press Start</span>
+              <span>{t.trayPressStart}</span>
             </>
           )}
         </div>
@@ -530,14 +532,14 @@ export function WebPlayWorkspace({
       {/* Top-right floating Pair & Settings actions when standalone */}
       {!hideTopRightControls && (
         <div className="webplay-hud-top-right">
-          <PairPhoneControl sharedRoom={sharedRoom} />
+          <PairPhoneControl sharedRoom={sharedRoom} activeMode="webplay" />
           <button
             type="button"
             className="webplay-glass-pill igloo-bracket-btn"
             aria-expanded={settingsOpen}
             onClick={() => setSettingsOpen((v) => !v)}
           >
-            Settings
+            {t.settings}
           </button>
         </div>
       )}
@@ -547,16 +549,16 @@ export function WebPlayWorkspace({
         <aside className="webplay-settings-drawer" aria-label="Studio settings">
           <div className="webplay-drawer-head">
             <div>
-              <p className="workspace-inspector-kicker">////// Studio Settings</p>
-              <h2>Elastic Tray</h2>
+              <p className="workspace-inspector-kicker">{t.trayDrawerKicker}</p>
+              <h2>{t.trayTitle}</h2>
             </div>
             <button
               type="button"
               className="igloo-bracket-btn inspector-close-btn"
-              aria-label="Close settings"
+              aria-label={t.closeSettings}
               onClick={() => setSettingsOpen(false)}
             >
-              Close
+              {t.close}
             </button>
           </div>
 
@@ -565,7 +567,7 @@ export function WebPlayWorkspace({
           <fieldset className="marble-settings">
             <legend className="visually-hidden">Physics settings</legend>
             <label htmlFor="wp-diameter">
-              <span>Ball size<output htmlFor="wp-diameter">{settings.ballDiameterMm} mm</output></span>
+              <span>{t.trayBallSize}<output htmlFor="wp-diameter">{settings.ballDiameterMm} mm</output></span>
               <input
                 id="wp-diameter"
                 type="range"
@@ -575,7 +577,7 @@ export function WebPlayWorkspace({
               />
             </label>
             <label htmlFor="wp-bounce">
-              <span>Bounce<output htmlFor="wp-bounce">{settings.restitution.toFixed(2)}</output></span>
+              <span>{t.trayBounce}<output htmlFor="wp-bounce">{settings.restitution.toFixed(2)}</output></span>
               <input
                 id="wp-bounce"
                 type="range"
@@ -585,7 +587,7 @@ export function WebPlayWorkspace({
               />
             </label>
             <label htmlFor="wp-flick">
-              <span>Flick boost<output htmlFor="wp-flick">{Math.round(settings.flickPower * 100)}%</output></span>
+              <span>{t.trayFlick}<output htmlFor="wp-flick">{Math.round(settings.flickPower * 100)}%</output></span>
               <input
                 id="wp-flick"
                 type="range"
@@ -604,13 +606,17 @@ export function WebPlayWorkspace({
                   driver?.restart(DEFAULT_WEB_PLAY_SETTINGS)
                 }}
               >
-                Reset defaults ({DEFAULT_MARBLE_SETTINGS.ballDiameterMm} mm)
+                {t.trayResetDefaults} ({DEFAULT_MARBLE_SETTINGS.ballDiameterMm} mm)
               </button>
             </div>
           </fieldset>
 
           <p className="spatial-hint">
-            Orbit stage by dragging outside the pad · <strong>WASD</strong> / Arrows tilt · <strong>Space</strong> toss · <strong>B</strong> add ball · <strong>R</strong> reset.
+            {locale === 'zh' ? (
+              <>拖动空白区域可旋转视角 · <strong>WASD</strong> / 方向键控制倾斜 · <strong>Space</strong> 抛球 · <strong>B</strong> 加球 · <strong>R</strong> 重置。</>
+            ) : (
+              <>Orbit stage by dragging outside the pad · <strong>WASD</strong> / Arrows tilt · <strong>Space</strong> toss · <strong>B</strong> add ball · <strong>R</strong> reset.</>
+            )}
           </p>
         </aside>
       )}
@@ -660,7 +666,7 @@ export function WebPlayWorkspace({
               disabled={!driver}
               onClick={startGame}
             >
-              Start game
+              {t.trayStartGame}
             </button>
           ) : (
             <>
@@ -673,7 +679,7 @@ export function WebPlayWorkspace({
                   driver?.triggerToss(1)
                 }}
               >
-                Toss
+                {t.trayToss}
               </button>
               <button
                 type="button"
@@ -684,7 +690,7 @@ export function WebPlayWorkspace({
                   driver?.addBall()
                 }}
               >
-                Add ball
+                {t.trayAddBall}
               </button>
               <button
                 type="button"
@@ -694,7 +700,7 @@ export function WebPlayWorkspace({
                 }}
                 disabled={!driver}
               >
-                Reset
+                {t.reset}
               </button>
             </>
           )}
@@ -749,13 +755,13 @@ export function WebPlayWorkspace({
               soundFeedback.setMuted(next)
             }}
           >
-            {muted ? 'Muted' : 'Sound'}
+            {muted ? t.trayMuted : t.traySound}
           </button>
           <button type="button" onClick={() => setViewRev((n) => n + 1)}>
-            Reset view
+            {t.resetView}
           </button>
           <button type="button" aria-pressed={expanded} onClick={() => void toggleFullscreen()}>
-            {expanded ? 'Exit' : 'Expand'}
+            {expanded ? t.exit : t.expand}
           </button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useI18n } from '../i18n'
 import {
   PHONE_FINISHES,
   PHONE_PROFILES,
@@ -34,21 +35,22 @@ export function DeviceAppearancePicker({
   onAutoMatch?: () => void
   compact?: boolean
 }) {
+  const { t } = useI18n()
   const [creditsOpen, setCreditsOpen] = useState(false)
 
   return (
     <section className={compact ? 'device-picker-card is-compact' : 'workspace-section device-picker-card'} aria-label="Phone model and finish">
       <div className="device-picker-header">
-        <h2>/// Hardware</h2>
+        <h2>{t.secHardware}</h2>
         {appearance.detectedLabel && (
           <span className="device-detected-pill" title={appearance.detectedLabel}>
-            {appearance.autoMatch ? appearance.detectedLabel : 'Manual'}
+            {appearance.autoMatch ? appearance.detectedLabel : t.manual}
           </span>
         )}
       </div>
 
       <div className="workspace-select-row device-model-select">
-        <span>Model</span>
+        <span>{t.model}</span>
         <StudioSelect
           ariaLabel="Phone model"
           variant="drawer"
@@ -101,7 +103,7 @@ export function DeviceAppearancePicker({
               onAutoMatch?.()
             }}
           >
-            Auto-match phone
+            {t.autoMatchPhone}
           </button>
         ) : (
           <span className="device-dim-label">
@@ -113,17 +115,17 @@ export function DeviceAppearancePicker({
           className="device-link-btn"
           onClick={() => setCreditsOpen(true)}
         >
-          3D Credits (CC-BY 4.0)
+          {t.creditsLink}
         </button>
       </div>
 
       <NativeDialog
         open={creditsOpen}
-        title="3D Model Credits (CC-BY 4.0)"
+        title={t.creditsTitle}
         onClose={() => setCreditsOpen(false)}
       >
         <p>
-          Interactive iPhone hardware models are adapted from open-source Sketchfab assets under Creative Commons Attribution 4.0.
+          {t.creditsIntro}
         </p>
         <ul className="device-credits-list">
           {ALL_PUBLIC_ATTRIBUTIONS.map((item) => (
@@ -147,11 +149,11 @@ export function DeviceAppearancePicker({
           ))}
         </ul>
         <p className="device-credit-disclaimer">
-          The Android Adaptive model is an original parametric mesh. iPhone is a trademark of Apple Inc.; this project is not affiliated with or endorsed by Apple Inc.
+          {t.creditsDisclaimer}
         </p>
         <div className="webplay-dialog-actions">
           <button type="button" autoFocus onClick={() => setCreditsOpen(false)}>
-            Close
+            {t.close}
           </button>
         </div>
       </NativeDialog>

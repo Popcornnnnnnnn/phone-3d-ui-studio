@@ -27,6 +27,7 @@ import {
   type WebWorldSnapshot,
 } from '../../shared/webPlayProtocol.mjs'
 import { useAppearance } from '../appearance'
+import { formatDemoScreenLabel, useI18n } from '../i18n'
 import { drawMarbleScreen } from '../marble/drawMarbleScreen'
 import { createMarbleMaterialSet } from '../marble/marbleMaterials'
 import { fittedPhoneDisplayMetrics } from '../model/publicPhoneAssets'
@@ -212,6 +213,7 @@ export function MobilePlayView({
   initialRoomCode: string | null
   onSwitchToDesktop: () => void
 }) {
+  const { locale, toggleLocale, t } = useI18n()
   const appearance = usePhoneAppearance()
   const { applyDetectedDevice } = appearance
   const [localDevice, setLocalDevice] = useState<DetectedDeviceInfo | null>(null)
@@ -500,25 +502,26 @@ export function MobilePlayView({
   }, [])
 
   const desktopMode: WebPlayMode = pairedSnapshot?.mode ?? 'showcase'
+  const roomShort = formatRoomCode(roomCode ?? '')
   const pairedLabel = roomStatus === 'paired-p2p'
-    ? `Room ${formatRoomCode(roomCode ?? '')} · Direct P2P`
+    ? (locale === 'zh' ? `房间 ${roomShort} · P2P 直连` : `Room ${roomShort} · Direct P2P`)
     : roomStatus === 'paired-relay'
-      ? `Room ${formatRoomCode(roomCode ?? '')} · Cloud Relay`
+      ? (locale === 'zh' ? `房间 ${roomShort} · 云端中继` : `Room ${roomShort} · Cloud Relay`)
       : roomStatus === 'waiting-peer'
-        ? `Room ${formatRoomCode(roomCode ?? '')} · Waiting for desktop`
+        ? (locale === 'zh' ? `房间 ${roomShort} · 等待桌面端` : `Room ${roomShort} · Waiting desktop`)
         : roomStatus === 'replaced'
-          ? `Room ${formatRoomCode(roomCode ?? '')} · Replaced by another session`
+          ? (locale === 'zh' ? `房间 ${roomShort} · 已被新会话接管` : `Room ${roomShort} · Replaced`)
           : roomStatus === 'unavailable'
-            ? 'Signaling server unreachable'
+            ? (locale === 'zh' ? '信令服务暂不可达' : 'Signaling server unreachable')
             : roomStatus === 'closed'
-              ? 'Room disconnected'
-              : 'Connecting to desktop…'
+              ? (locale === 'zh' ? '房间已断开' : 'Room disconnected')
+              : (locale === 'zh' ? '正在连接桌面端…' : 'Connecting to desktop…')
 
   const handleJoinRoom = (e: React.FormEvent) => {
     e.preventDefault()
     const normalized = normalizeRoomCode(codeDraft)
     if (!normalized) {
-      setCodeError('Enter a valid 6-character code (for example ABC-234).')
+      setCodeError(t.mobileCodeInvalid)
       return
     }
     setCodeError(null)
@@ -536,16 +539,24 @@ export function MobilePlayView({
     <div className="mobile-play-shell">
       <header className="mobile-play-header">
         <div className="mobile-play-title">
-          <strong>{isPairedMode ? 'Phone Controller' : 'Phone 3D · Elastic Tray'}</strong>
-          <span>{isPairedMode ? pairedLabel : motionActive ? 'Tilt to roll · Flick up to toss' : 'Drag screen to tilt'}</span>
+          <strong>{isPairedMode ? t.mobileHeaderController : t.mobileHeaderTray}</strong>
+          <span>{isPairedMode ? pairedLabel : motionActive ? t.mobileHintMotion : t.mobileHintDrag}</span>
         </div>
         <div className="mobile-play-header-actions">
+          <button
+            type="button"
+            className="mobile-lang-btn"
+            aria-label="Switch language"
+            onClick={toggleLocale}
+          >
+            {locale === 'zh' ? 'EN' : '中'}
+          </button>
           <button type="button" onClick={() => setDeviceDialogOpen(true)}>
-            Device
+            {t.mobileBtnDevice}
           </button>
           {!isPairedMode && (
             <button type="button" onClick={onSwitchToDesktop}>
-              Desktop
+              {t.mobileBtnDesktop}
             </button>
           )}
           {isPairedMode ? (
@@ -562,11 +573,11 @@ export function MobilePlayView({
                 window.history.replaceState(null, '', url)
               }}
             >
-              Solo
+              {t.mobileBtnSolo}
             </button>
           ) : (
             <button type="button" onClick={() => setPairDialogOpen(true)}>
-              Pair Desktop
+              {t.mobileBtnPair}
             </button>
           )}
         </div>
@@ -597,16 +608,16 @@ export function MobilePlayView({
           desktopMode === 'showcase' ? (
             pairedSnapshot?.activeScreenId === 'local-video' ? (
               <div className="mobile-showcase-remote">
-                <h2>3D Studio Remote</h2>
+                <h2>{t.mobileRemoteTitle}</h2>
                 <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
-                  Tilt your phone to rotate the 3D model playing your local video on desktop.
+                  {t.mobileRemoteVideoHelp}
                 </p>
               </div>
             ) : (
               <div className="mobile-showcase-remote">
-                <h2>3D Studio Remote</h2>
+                <h2>{t.mobileRemoteTitle}</h2>
                 <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
-                  Tilt your phone to rotate the 3D phone on desktop, and tap below to control the screen live.
+                  {t.mobileRemoteDemoHelp}
                 </p>
                 <div className="mobile-remote-row">
                   {DEMO_SCREENS.map((scr) => (
@@ -616,25 +627,25 @@ export function MobilePlayView({
                       className={pairedSnapshot?.activeScreenId === scr.id ? 'is-primary' : ''}
                       onClick={() => connRef.current?.send({ type: 'web-ui-event', screenId: scr.id, control: 'select-screen', value: scr.id })}
                     >
-                      {scr.label}
+                      {formatDemoScreenLabel(locale, scr.id, scr.label)}
                     </button>
                   ))}
                 </div>
                 {((pairedSnapshot?.activeScreenId as DemoScreenId | undefined) ?? 'audio') === 'audio' && (
                   <div className="mobile-remote-row">
-                    <button type="button" onClick={() => connRef.current?.send({ type: 'web-ui-event', screenId: 'audio', control: 'prev-track' })}>Prev</button>
-                    <button type="button" className="is-primary" onClick={() => connRef.current?.send({ type: 'web-ui-event', screenId: 'audio', control: 'toggle-play' })}>Play / Pause</button>
-                    <button type="button" onClick={() => connRef.current?.send({ type: 'web-ui-event', screenId: 'audio', control: 'next-track' })}>Next</button>
+                    <button type="button" onClick={() => connRef.current?.send({ type: 'web-ui-event', screenId: 'audio', control: 'prev-track' })}>{t.prev}</button>
+                    <button type="button" className="is-primary" onClick={() => connRef.current?.send({ type: 'web-ui-event', screenId: 'audio', control: 'toggle-play' })}>{`${t.play} / ${t.pause}`}</button>
+                    <button type="button" onClick={() => connRef.current?.send({ type: 'web-ui-event', screenId: 'audio', control: 'next-track' })}>{t.next}</button>
                   </div>
                 )}
                 {pairedSnapshot?.activeScreenId === 'weather' && (
                   <div className="mobile-remote-row">
-                    <button type="button" className="is-primary" onClick={() => connRef.current?.send({ type: 'web-ui-event', screenId: 'weather', control: 'cycle-weather' })}>Switch Weather</button>
+                    <button type="button" className="is-primary" onClick={() => connRef.current?.send({ type: 'web-ui-event', screenId: 'weather', control: 'cycle-weather' })}>{t.mobileSwitchWeather}</button>
                   </div>
                 )}
                 {pairedSnapshot?.activeScreenId === 'notifications' && (
                   <div className="mobile-remote-row">
-                    <button type="button" className="is-primary" onClick={() => connRef.current?.send({ type: 'web-ui-event', screenId: 'notifications', control: 'cycle-notification' })}>Next Notification Card</button>
+                    <button type="button" className="is-primary" onClick={() => connRef.current?.send({ type: 'web-ui-event', screenId: 'notifications', control: 'cycle-notification' })}>{t.mobileNextCard}</button>
                   </div>
                 )}
               </div>
@@ -649,15 +660,15 @@ export function MobilePlayView({
                 aria-label="Paired Elastic Tray display"
               />
               <div className="mobile-play-hud">
-                <span className="mobile-hud-pill">{pairedSnapshot?.hitCount ?? 0} catches</span>
+                <span className="mobile-hud-pill">{pairedSnapshot?.hitCount ?? 0} {t.trayCatchPlural}</span>
                 <span className="mobile-hud-pill">
                   {pairedSnapshot?.phase === 'idle'
-                    ? 'Ready · Press Start game'
+                    ? `${t.trayReady} · ${t.trayPressStart}`
                     : pairedSnapshot?.canAddBall
-                      ? 'Tap Add ball'
+                      ? t.mobileTapAddBall
                       : pairedSnapshot?.region === 'air'
-                        ? 'In air'
-                        : 'On tray'}
+                        ? t.mobileInAir
+                        : t.mobileOnTray}
                 </span>
               </div>
             </>
@@ -682,8 +693,8 @@ export function MobilePlayView({
               </Canvas>
             )}
             <div className="mobile-play-hud">
-              <span className="mobile-hud-pill">{soloHud.hitCount} catches</span>
-              {permissionNote && <span className="mobile-hud-pill">Touch drag mode</span>}
+              <span className="mobile-hud-pill">{soloHud.hitCount} {t.trayCatchPlural}</span>
+              {permissionNote && <span className="mobile-hud-pill">{t.mobileTouchMode}</span>}
             </div>
           </>
         )}
@@ -691,14 +702,12 @@ export function MobilePlayView({
         {gateOpen && (
           <div className="mobile-play-gate">
             <div className="mobile-gate-card">
-              <h1>{isPairedMode ? 'Connect Motion Controller' : 'Play Elastic Tray'}</h1>
+              <h1>{isPairedMode ? t.mobileGateTitlePaired : t.mobileGateTitleSolo}</h1>
               <p>
-                {isPairedMode
-                  ? 'Allow motion access so your phone tilts the 3D model and auto-matches your hardware live on desktop.'
-                  : 'Tilt your phone to roll the marble through the right exit, or flick upward to toss and catch it.'}
+                {isPairedMode ? t.mobileGateDescPaired : t.mobileGateDescSolo}
               </p>
               <button type="button" className="is-primary" onClick={() => void startWithSensors()}>
-                {isPairedMode ? 'Enable Motion & Connect' : 'Enable Motion & Play'}
+                {isPairedMode ? t.mobileGateBtnPaired : t.mobileGateBtnSolo}
               </button>
               {!isPairedMode && (
                 <button
@@ -709,7 +718,7 @@ export function MobilePlayView({
                     setGateOpen(false)
                   }}
                 >
-                  Play with Touch Drag
+                  {t.mobileGateBtnDrag}
                 </button>
               )}
             </div>
@@ -721,7 +730,7 @@ export function MobilePlayView({
         {isPairedMode ? (
           desktopMode === 'showcase' ? (
             <button type="button" onClick={recenter}>
-              Recenter
+              {t.mobileRecenter}
             </button>
           ) : pairedSnapshot?.phase === 'idle' ? (
             <>
@@ -733,10 +742,10 @@ export function MobilePlayView({
                   connRef.current?.send({ type: 'web-action', action: 'start' })
                 }}
               >
-                Start game
+                {t.trayStartGame}
               </button>
               <button type="button" onClick={recenter}>
-                Recenter
+                {t.mobileRecenter}
               </button>
             </>
           ) : (
@@ -750,7 +759,7 @@ export function MobilePlayView({
                   connRef.current?.send({ type: 'web-action', action: 'add-ball' })
                 }}
               >
-                Add ball
+                {t.trayAddBall}
               </button>
               <button
                 type="button"
@@ -759,10 +768,10 @@ export function MobilePlayView({
                   connRef.current?.send({ type: 'web-action', action: 'toss', strength: 1 })
                 }}
               >
-                Toss
+                {t.trayToss}
               </button>
               <button type="button" onClick={recenter}>
-                Recenter
+                {t.mobileRecenter}
               </button>
             </>
           )
@@ -777,7 +786,7 @@ export function MobilePlayView({
                 driver?.addBall()
               }}
             >
-              Add ball
+              {t.trayAddBall}
             </button>
             <button
               type="button"
@@ -788,13 +797,13 @@ export function MobilePlayView({
                 driver?.triggerToss(1)
               }}
             >
-              Toss
+              {t.trayToss}
             </button>
             <button type="button" onClick={recenter}>
-              Recenter
+              {t.mobileRecenter}
             </button>
             <button type="button" onClick={() => driver?.restart(DEFAULT_WEB_PLAY_SETTINGS)}>
-              Reset
+              {t.reset}
             </button>
           </>
         )}
@@ -806,11 +815,11 @@ export function MobilePlayView({
             soundFeedback.setMuted(next)
           }}
         >
-          {muted ? 'Muted' : 'Sound'}
+          {muted ? t.trayMuted : t.traySound}
         </button>
       </footer>
 
-      <NativeDialog open={deviceDialogOpen} title="Device Appearance" onClose={() => setDeviceDialogOpen(false)}>
+      <NativeDialog open={deviceDialogOpen} title={t.mobileBtnDevice} onClose={() => setDeviceDialogOpen(false)}>
         <DeviceAppearancePicker
           compact
           appearance={appearance}
@@ -829,13 +838,13 @@ export function MobilePlayView({
         />
         <div className="webplay-dialog-actions">
           <button type="button" autoFocus onClick={() => setDeviceDialogOpen(false)}>
-            Done
+            {t.done}
           </button>
         </div>
       </NativeDialog>
 
-      <NativeDialog open={pairDialogOpen} title="Pair with Desktop" onClose={() => setPairDialogOpen(false)}>
-        <p>Open Phone 3D UI Studio on your computer and enter its 6-character room code.</p>
+      <NativeDialog open={pairDialogOpen} title={t.mobilePairTitle} onClose={() => setPairDialogOpen(false)}>
+        <p>{t.mobilePairDesc}</p>
         <form className="mobile-pair-form" onSubmit={handleJoinRoom}>
           <input
             type="text"
@@ -850,8 +859,8 @@ export function MobilePlayView({
           />
           {codeError && <p style={{ margin: 0, color: 'var(--error)' }}>{codeError}</p>}
           <div className="webplay-dialog-actions">
-            <button type="button" onClick={() => setPairDialogOpen(false)}>Cancel</button>
-            <button type="submit" className="spatial-primary" style={{ width: 'auto' }}>Connect</button>
+            <button type="button" onClick={() => setPairDialogOpen(false)}>{t.mobileCancel}</button>
+            <button type="submit" className="spatial-primary" style={{ width: 'auto' }}>{t.mobileConnect}</button>
           </div>
         </form>
       </NativeDialog>
