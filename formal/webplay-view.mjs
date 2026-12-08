@@ -14,8 +14,13 @@ const hasViolation = (v) => {
   const staleP2P =
     (!v.phonePeerJoinedPending && !v.phonePeerLeftPending) &&
     ((v.phoneDcTarget !== "none" && v.phoneDcTarget !== v.activeDesktop) ||
+      (v.phonePoseDcTarget !== "none" && v.phonePoseDcTarget !== v.activeDesktop) ||
+      (v.phoneVideoTarget !== "none" && v.phoneVideoTarget !== v.activeDesktop) ||
       (v.phoneStatus === "paired-p2p" &&
-        (v.activeDesktop === "none" || v.phoneDcTarget !== v.activeDesktop)));
+        (v.activeDesktop === "none" ||
+          v.phoneDcTarget !== v.activeDesktop ||
+          v.phonePoseDcTarget !== v.activeDesktop ||
+          v.phoneVideoTarget !== v.activeDesktop)));
   const reconnectStorm = v.d1ClientState === "reconnecting";
   const staleRelay = Boolean(v.staleMsgRelayed);
   const staleOffer = Boolean(v.staleOfferSent);

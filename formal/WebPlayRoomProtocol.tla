@@ -22,7 +22,9 @@ VARIABLES
   phonePeerJoinedPending, \* BOOLEAN: peer-joined sent on Desktop2 takeover, awaiting Phone receipt
   phonePeerLeftPending,   \* BOOLEAN: peer-left sent on Desktop2 disconnect, awaiting Phone receipt
   phoneStatus,            \* "paired-p2p" | "paired-relay" | "waiting-peer"
-  phoneDcTarget,          \* "d1" | "d2" | "none"
+  phoneDcTarget,          \* "d1" | "d2" | "none" (reliable 'phone3d' DataChannel)
+  phonePoseDcTarget,      \* "d1" | "d2" | "none" (unordered 'phone3d-pose' DataChannel)
+  phoneVideoTarget,       \* "d1" | "d2" | "none" (optional L1 remote WebRTC video stream)
   d2OfferState,           \* "none" | "creating" | "sent" | "open"
   d2ErrorPendingClose,    \* BOOLEAN: webSocketError(d2) ran and webSocketClose(d2) is queued
   peerLeftEvents,         \* 0..2: number of peer-left notices sent to phone
@@ -39,6 +41,8 @@ vars == <<
   phonePeerLeftPending,
   phoneStatus,
   phoneDcTarget,
+  phonePoseDcTarget,
+  phoneVideoTarget,
   d2OfferState,
   d2ErrorPendingClose,
   peerLeftEvents,
@@ -56,6 +60,8 @@ Init ==
   /\ phonePeerLeftPending = FALSE
   /\ phoneStatus = "paired-p2p"
   /\ phoneDcTarget = "d1"
+  /\ phonePoseDcTarget = "d1"
+  /\ phoneVideoTarget = "d1"
   /\ d2OfferState = "none"
   /\ d2ErrorPendingClose = FALSE
   /\ peerLeftEvents = 0
@@ -75,17 +81,21 @@ Desktop2TakesOver ==
   /\ d2OfferState' = "creating"
   /\ UNCHANGED <<
        d1LateMsgTried, d1ClientState, phoneStatus, phoneDcTarget,
+       phonePoseDcTarget, phoneVideoTarget,
        d2ErrorPendingClose, peerLeftEvents, staleMsgRelayed, staleOfferSent,
        phonePeerLeftPending
      >>
 
 \* Phone processes peer-joined on its WebSocket in FIFO order:
-\* tears down the stale WebRTC peer/DataChannel to d1 and enters paired-relay.
+\* tears down BOTH DataChannels ('phone3d' + 'phone3d-pose') and any active
+\* remote WebRTC video track to d1, then enters paired-relay.
 PhoneReceivesPeerJoined ==
   /\ phonePeerJoinedPending = TRUE
   /\ phonePeerJoinedPending' = FALSE
   /\ phoneStatus' = "paired-relay"
   /\ phoneDcTarget' = "none"
+  /\ phonePoseDcTarget' = "none"
+  /\ phoneVideoTarget' = "none"
   /\ UNCHANGED <<
        activeDesktop, d1SupersededPending, d1LateMsgTried, d1ClientClosePending,
        d1ClientState, d2OfferState, d2ErrorPendingClose,
@@ -101,7 +111,8 @@ SupersededD1SendsMessage ==
   /\ UNCHANGED <<
        activeDesktop, d1SupersededPending, d1ClientClosePending, d1ClientState,
        phonePeerJoinedPending, phonePeerLeftPending,
-       phoneStatus, phoneDcTarget, d2OfferState, d2ErrorPendingClose,
+       phoneStatus, phoneDcTarget, phonePoseDcTarget, phoneVideoTarget,
+       d2OfferState, d2ErrorPendingClose,
        peerLeftEvents, staleMsgRelayed, staleOfferSent
      >>
 
@@ -113,7 +124,8 @@ RelayClosesSupersededD1 ==
   /\ UNCHANGED <<
        activeDesktop, d1LateMsgTried, d1ClientClosePending, d1ClientState,
        phonePeerJoinedPending, phonePeerLeftPending,
-       phoneStatus, phoneDcTarget, d2OfferState, d2ErrorPendingClose,
+       phoneStatus, phoneDcTarget, phonePoseDcTarget, phoneVideoTarget,
+       d2OfferState, d2ErrorPendingClose,
        peerLeftEvents, staleMsgRelayed, staleOfferSent
      >>
 
@@ -126,7 +138,8 @@ D1Receives4001Close ==
   /\ UNCHANGED <<
        activeDesktop, d1SupersededPending, d1LateMsgTried,
        phonePeerJoinedPending, phonePeerLeftPending,
-       phoneStatus, phoneDcTarget, d2OfferState, d2ErrorPendingClose,
+       phoneStatus, phoneDcTarget, phonePoseDcTarget, phoneVideoTarget,
+       d2OfferState, d2ErrorPendingClose,
        peerLeftEvents, staleMsgRelayed, staleOfferSent
      >>
 
@@ -138,11 +151,12 @@ Desktop2SendsOffer ==
   /\ UNCHANGED <<
        activeDesktop, d1SupersededPending, d1LateMsgTried, d1ClientClosePending,
        d1ClientState, phonePeerJoinedPending, phonePeerLeftPending,
-       phoneStatus, phoneDcTarget, d2ErrorPendingClose,
+       phoneStatus, phoneDcTarget, phonePoseDcTarget, phoneVideoTarget,
+       d2ErrorPendingClose,
        peerLeftEvents, staleMsgRelayed, staleOfferSent
      >>
 
-\* Phone accepts Desktop 2's offer and opens the new P2P DataChannel.
+\* Phone accepts Desktop 2's offer and opens BOTH DataChannels (and optional video).
 \* Enforces single-WebSocket FIFO order: peer-joined sent in fetch() precedes d2's rtc-offer.
 PhoneOpensP2PWithD2 ==
   /\ activeDesktop = "d2"
@@ -152,6 +166,8 @@ PhoneOpensP2PWithD2 ==
   /\ d2OfferState' = "open"
   /\ phoneStatus' = "paired-p2p"
   /\ phoneDcTarget' = "d2"
+  /\ phonePoseDcTarget' = "d2"
+  /\ phoneVideoTarget' = "d2"
   /\ UNCHANGED <<
        activeDesktop, d1SupersededPending, d1LateMsgTried, d1ClientClosePending,
        d1ClientState, phonePeerJoinedPending, phonePeerLeftPending,
@@ -171,6 +187,7 @@ Desktop2Errors ==
   /\ UNCHANGED <<
        d1SupersededPending, d1LateMsgTried, d1ClientClosePending, d1ClientState,
        phonePeerJoinedPending, phoneStatus, phoneDcTarget,
+       phonePoseDcTarget, phoneVideoTarget,
        staleMsgRelayed, staleOfferSent
      >>
 
@@ -185,17 +202,20 @@ Desktop2ClosesCleanly ==
   /\ UNCHANGED <<
        d1SupersededPending, d1LateMsgTried, d1ClientClosePending, d1ClientState,
        phonePeerJoinedPending, phoneStatus, phoneDcTarget,
+       phonePoseDcTarget, phoneVideoTarget,
        d2ErrorPendingClose, staleMsgRelayed, staleOfferSent
      >>
 
 \* Phone processes peer-left on its WebSocket in FIFO order after peer-joined:
-\* tears down any active WebRTC peer/DataChannel and awaits the next desktop.
+\* tears down active WebRTC peer, BOTH DataChannels, and video track, then awaits next desktop.
 PhoneReceivesPeerLeft ==
   /\ phonePeerLeftPending = TRUE
   /\ phonePeerJoinedPending = FALSE
   /\ phonePeerLeftPending' = FALSE
   /\ phoneStatus' = "waiting-peer"
   /\ phoneDcTarget' = "none"
+  /\ phonePoseDcTarget' = "none"
+  /\ phoneVideoTarget' = "none"
   /\ UNCHANGED <<
        activeDesktop, d1SupersededPending, d1LateMsgTried, d1ClientClosePending,
        d1ClientState, d2OfferState, d2ErrorPendingClose,
@@ -210,8 +230,8 @@ RelayClosesD2AfterError ==
   /\ UNCHANGED <<
        activeDesktop, d1SupersededPending, d1LateMsgTried, d1ClientClosePending,
        d1ClientState, phonePeerJoinedPending, phonePeerLeftPending,
-       phoneStatus, phoneDcTarget, d2OfferState,
-       peerLeftEvents, staleMsgRelayed, staleOfferSent
+       phoneStatus, phoneDcTarget, phonePoseDcTarget, phoneVideoTarget,
+       d2OfferState, peerLeftEvents, staleMsgRelayed, staleOfferSent
      >>
 
 \* In-flight setLocalDescription on Desktop 2 resolves after teardown.
@@ -223,8 +243,8 @@ Desktop2DropsStaleOffer ==
   /\ UNCHANGED <<
        activeDesktop, d1SupersededPending, d1LateMsgTried, d1ClientClosePending,
        d1ClientState, phonePeerJoinedPending, phonePeerLeftPending,
-       phoneStatus, phoneDcTarget, d2ErrorPendingClose,
-       peerLeftEvents, staleMsgRelayed, staleOfferSent
+       phoneStatus, phoneDcTarget, phonePoseDcTarget, phoneVideoTarget,
+       d2ErrorPendingClose, peerLeftEvents, staleMsgRelayed, staleOfferSent
      >>
 
 \* Settled end state: all close callbacks, in-flight notices, and offers finished.
@@ -267,6 +287,8 @@ TypeOK ==
   /\ phonePeerLeftPending \in BOOLEAN
   /\ phoneStatus \in {"paired-p2p", "paired-relay", "waiting-peer"}
   /\ phoneDcTarget \in {"d1", "d2", "none"}
+  /\ phonePoseDcTarget \in {"d1", "d2", "none"}
+  /\ phoneVideoTarget \in {"d1", "d2", "none"}
   /\ d2OfferState \in {"none", "creating", "sent", "open"}
   /\ d2ErrorPendingClose \in BOOLEAN
   /\ peerLeftEvents \in 0..2
@@ -277,15 +299,22 @@ TypeOK ==
 NoSplitBrainPeerLeft ==
   activeDesktop /= "none" => (phoneStatus /= "waiting-peer" /\ peerLeftEvents = 0 /\ ~phonePeerLeftPending)
 
-\* 2. After asynchronous peer-joined / peer-left delivery settles, Phone's open DataChannel
-\*    never points to an evicted or departed desktop. During the brief propagation window
+\* 2. After asynchronous peer-joined / peer-left delivery settles, Phone's open
+\*    DataChannels ('phone3d' & 'phone3d-pose') and remote video track never point
+\*    to an evicted or departed desktop. During the brief propagation window
 \*    while peer-joined or peer-left is in flight over WebSocket (and d1's 4001 close
-\*    is racing across clients), Phone may still hold d1's direct DataChannel until
-\*    PhoneReceivesPeerJoined or PhoneReceivesPeerLeft tears it down.
+\*    is racing across clients), Phone may still hold d1's direct P2P handles until
+\*    PhoneReceivesPeerJoined or PhoneReceivesPeerLeft tears them down via teardownPeer().
 NoStaleP2PRouting ==
   (~phonePeerJoinedPending /\ ~phonePeerLeftPending) =>
     /\ (phoneDcTarget /= "none" => phoneDcTarget = activeDesktop)
-    /\ (phoneStatus = "paired-p2p" => (activeDesktop /= "none" /\ phoneDcTarget = activeDesktop))
+    /\ (phonePoseDcTarget /= "none" => phonePoseDcTarget = activeDesktop)
+    /\ (phoneVideoTarget /= "none" => phoneVideoTarget = activeDesktop)
+    /\ (phoneStatus = "paired-p2p" =>
+          (activeDesktop /= "none"
+            /\ phoneDcTarget = activeDesktop
+            /\ phonePoseDcTarget = activeDesktop
+            /\ phoneVideoTarget = activeDesktop))
 
 \* 3. A 4001-evicted client never auto-reconnects to cause an eviction storm.
 No4001ReconnectStorm ==
