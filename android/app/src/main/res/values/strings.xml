@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phone 3D UI Studio</string>
+    <string name="subtitle">Android Companion · L1 Room WebRTC QR &amp; L2 Local H.264</string>
+    <string name="bridge_url_label">Room QR Link / Code or Local Bridge Address</string>
+    <string name="bridge_url_hint">ABC-234 or ws://127.0.0.1:4319/</string>
+    <string name="action_scan_qr">Scan QR Code</string>
+    <string name="action_usb_preset">USB (adb reverse 127.0.0.1:4319)</string>
+    <string name="action_start_sharing">Start Sharing</string>
+    <string name="action_stop_sharing">Stop Sharing</string>
+    <string name="live_status_heading">Live Stream Telemetry</string>
+    <string name="label_video_tcp">Video Stream</string>
+    <string name="label_pose_ws">Pose / Signaling</string>
+    <string name="label_fps">Sent FPS</string>
+    <string name="label_ack">Last ACK</string>
+    <string name="status_idle">idle</string>
+    <string name="placeholder_fps">0.0 fps</string>
+    <string name="placeholder_ack">--</string>
+    <string name="status_ready">Ready. Scan any Phone 3D QR code, enter a room code (ABC-234), or use USB adb reverse.</string>
+    <string name="status_usb_preset_selected">Selected USB loopback endpoint ws://127.0.0.1:4319/.</string>
+    <string name="status_permission_denied">Screen capture permission was cancelled.</string>
+    <string name="status_qr_cancelled">QR scan cancelled.</string>
+    <string name="status_invalid_bridge">Enter a Room QR link, 6-char room code (ABC-234), or ws://bridge:4319/</string>
+    <string name="status_paired_endpoint">Paired with %1$s</string>
+    <string name="status_streaming_to">Streaming screen and pose to %1$s</string>
+    <string name="status_stopped">Sharing stopped.</string>
+    <string name="usb_help_heading">USB Setup (macOS / Linux / Windows)</string>
+    <string name="usb_help_command">adb reverse tcp:4319 tcp:4319 &amp;&amp; adb reverse tcp:4320 tcp:4320</string>
+    <string name="notification_channel_name">Screen Mirroring</string>
+    <string name="notification_title">Phone 3D UI Studio mirroring active</string>
+</resources>
