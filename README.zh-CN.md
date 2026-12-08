@@ -32,10 +32,11 @@
 直接打开 **[phone3d.popcornnn.xyz](https://phone3d.popcornnn.xyz)**，无需 Xcode 或安装任何 App：
 
 - **桌面在线游玩（Play Online）：** 拖动 **Tilt Pad**（或使用方向键/`WASD` 倾斜、`Space` 抛球、`B` 补球、`R` 重置），由浏览器端 **120 Hz Rapier WASM 物理引擎**（`shared/marbleWorld.mjs`）实时驱动。
-- **手机扫码配对（`?pair=<CODE>`）：** 用 iPhone 或 Android 手机浏览器扫描页面上的二维码，通过 **3DoF 陀螺仪姿态**与**上甩加速度抛球**，经 **WebRTC DataChannel**（并支持 `/api/room/:code` WebSocket 中继自动回退）实时控制桌面 3D 手机。
-- **精细开源 3D 模型与连接自适应：** 内置轻量 Draco 压缩的 **CC-BY 4.0** 开源硬件模型（**iPhone 17 Pro / Pro Max**、**iPhone 17 / 16 / 16 Plus**、**iPhone 16 Pro / Pro Max**）及参数化 **Android（自适应比例）**旗舰机模型。手机连接时会发送屏幕规格与 Android `userAgentData` 信息（`web-device`），自动切换最接近的 3D 机型和物理尺寸，并支持一键切换 **机型与质感配色**（Obsidian / Silver / Natural / Deep Blue / Sage / Cosmic Orange）。详见 [3D 资产与致谢](docs/ASSETS.md)。
+- **手机扫码配对（`?pair=<CODE>`）：** 用 iPhone 或 Android 手机浏览器扫描页面二维码，通过 **3DoF 陀螺仪姿态**与**上甩加速度抛球**，经 **无序 WebRTC DataChannel（`phone3d-pose`）**（零丢包队头阻塞，并支持 `/api/room/:code` WebSocket 中继自动回退）实时控制桌面 3D 手机。
+- **电脑零安装实屏直连（L1 伴侣端 Room 模式）：** 想把真机里**任意 App 的实时画面**直接投到 **[phone3d.popcornnn.xyz](https://phone3d.popcornnn.xyz)**，且不在电脑上装 Node.js？用 [Android 伴侣端](android/README.md) 或 iOS 伴侣端直接扫网页上的**同一个房间二维码**，即可在同 Wi-Fi 下自动建立局域网 WebRTC P2P 视频 + 60 Hz 姿态直连。
+- **精细开源 3D 模型与连接自适应：** 内置轻量 Draco 压缩的 **CC-BY 4.0** 开源硬件模型（**iPhone 17 Pro / Pro Max**、**iPhone 17 / 16 / 16 Plus**、**iPhone 16 Pro / Pro Max**）及参数化 **Android（自适应比例）**旗舰机模型。手机连接时会发送屏幕规格与型号信息（`web-device`），自动切换最接近的 3D 机型和物理尺寸，并支持一键切换 **机型与质感配色**（Obsidian / Silver / Natural / Deep Blue / Sage / Cosmic Orange）。详见 [3D 资产与致谢](docs/ASSETS.md)。
 - **手机端单机模式（Solo Mode）：** 手机直接打开网页即可进入全屏 **Elastic Tray** 游玩界面，内置手持姿态校准、触控拖拽回退、Web Audio 音效反馈，并可随时输入 6 位房间码与桌面配对。
-- **交互式 3D UI 展台（3D UI Showcase）：** 内置 3 套实时 Canvas2D 交互屏幕（**Audio Deck**、**Weather Card**、**Stack Cards**，配对后可由手机远程控制与倾斜），同时保留 **Local MP4** 本地录屏预览。
+- **交互式 3D UI 展台（3D Studio）：** 支持 3 套实时 Canvas2D 交互屏幕（**Audio Deck**、**Weather Card**、**Stack Cards**，配对后可远程控制）、**Local MP4** 本地录屏，并新增 **Tab / Window 抓屏（`getDisplayMedia`）**与 **Web / Figma 嵌入链接**。
 
 ## 让 AI Agent 帮你本地运行或配置 ARKit 6DoF Pro
 
@@ -87,13 +88,14 @@ npm run build:public            # 构建 dist/（base /）并移除私有 public
 
 ---
 
-## 本地 ARKit 6DoF（Pro）与原生 Mac 预览
+## 本地 Pro 模式（Android & iOS）与原生 Mac 预览
 
-如需局域网真机 6DoF 空间位移与原生 ScreenCaptureKit 投屏：
+如需完整 60 fps `P3D1` Annex-B `H.264` 硬件流（Wi-Fi 扫码或有线 USB）、60–200 Hz IMU 姿态及 iPhone ARKit 6DoF 空间位移：
 
+- **Android 伴侣端（Android 10+）：** 同时支持 **L1 网页扫码 P2P（电脑 0 安装）** 与 **L2 本地 Bridge 投屏（网页端局域网二维码或 `adb reverse` 有线）**，详见 [`android/README.md`](android/README.md)。
 - **原生 Mac 应用（Apple Silicon）：** `npm run app:build && open "build/macos/Phone 3D Studio.app"`（本地 ad-hoc 签名，参见 [Mac 安装、配对与验证边界](docs/MAC_APP.zh-CN.md)）。
-- **本地 Node 桥接 + Vite：** `npm start`（iOS ARKit 6DoF 伴侣构建需 **Node.js 24+**、**Xcode 27** 与 **iOS 27** 个人签名）。
-- **文档与架构：** [中文首次安装指南](docs/QUICKSTART.zh-CN.md) · [iPhone 构建说明](ios/README.md) · [产品目标](docs/PRODUCT_GOAL.md) · [空间架构](docs/ARCHITECTURE.md) · [S2.1 验收记录](docs/ELASTIC_TRAY.md)
+- **本地 Node 桥接 + Vite：** `npm start`（启动本地 4319/4320 Bridge 与 Studio 服务；iOS 构建需 **Node.js 24+**、**Xcode 27** 与 **iOS 27**）。
+- **文档与架构：** [Android 伴侣端说明](android/README.md) · [中文首次安装指南](docs/QUICKSTART.zh-CN.md) · [iPhone 构建说明](ios/README.md) · [产品目标](docs/PRODUCT_GOAL.md) · [空间架构](docs/ARCHITECTURE.md) · [S2.1 验收记录](docs/ELASTIC_TRAY.md)
 
 ## 开发与验证
 
@@ -101,6 +103,7 @@ npm run build:public            # 构建 dist/（base /）并移除私有 public
 npm run check
 npx tsc -p worker/tsconfig.json --noEmit
 swift test --package-path ios
+(cd android && ./gradlew testDebugUnitTest assembleDebug --no-daemon)
 ```
 
 - GitHub 仓库：<https://github.com/Popcornnnnnnnn/phone-3d-ui-studio>

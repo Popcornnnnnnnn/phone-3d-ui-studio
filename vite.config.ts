@@ -35,7 +35,7 @@ export default defineConfig({
   base: basePath,
   plugins: [react(), webplayRoomRelayPlugin()],
   test: {
-    exclude: [...configDefaults.exclude, 'build/**', 'captures/**'],
+    exclude: [...configDefaults.exclude, 'build/**', 'captures/**', '**/.agents/**'],
   },
   server: {
     host: '127.0.0.1',

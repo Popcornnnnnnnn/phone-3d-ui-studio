@@ -39,10 +39,11 @@
 Open **[phone3d.popcornnn.xyz](https://phone3d.popcornnn.xyz)** directly in any modern browser — no Xcode or app install required:
 
 - **Desktop Online Playground (`Play Online`):** Drag the interactive **Tilt Pad** (or use Arrow/`WASD` + `Space` to toss, `B` to add a ball, `R` to reset) powered by **120 Hz Rapier WASM physics** (`shared/marbleWorld.mjs`) running entirely client-side.
-- **QR Phone Pairing (`?pair=<CODE>`):** Scan the on-screen QR code with any iPhone or Android browser to drive the desktop 3D phone via **3DoF gyroscope orientation** and **flick-to-toss acceleration** over **WebRTC DataChannel** (with automatic WebSocket relay fallback via `/api/room/:code`).
-- **Realistic Open-Source 3D Models & Auto Device Adaptation:** Includes compressed **CC-BY 4.0** 3D hardware silhouettes (**iPhone 17 Pro / Pro Max**, **iPhone 17 / 16 / 16 Plus**, **iPhone 16 Pro / Pro Max**) plus a parametric **Android (Adaptive)** flagship shell. Paired phones report screen geometry and Android `userAgentData` hints via `web-device` to auto-match the 3D shell and physics dimensions, with a 1-click **Phone Model & Finish** switcher (**Obsidian**, **Silver**, **Natural**, **Deep Blue**, **Sage**, **Cosmic Orange**). See [3D Assets & Credits](docs/ASSETS.md).
+- **QR Phone Pairing (`?pair=<CODE>`):** Scan the on-screen QR code with any iPhone or Android browser to drive the desktop 3D phone via **3DoF gyroscope orientation** and **flick-to-toss acceleration** over an **unordered WebRTC DataChannel** (`phone3d-pose`, avoiding packet-loss HoL stalls) with automatic WebSocket relay fallback via `/api/room/:code`.
+- **Zero-PC-Install Live Screen P2P (L1 Companion Room Mode):** Prefer mirroring any real native iOS/Android app directly onto [phone3d.popcornnn.xyz](https://phone3d.popcornnn.xyz) without installing Node.js? Scan the exact same desktop **Pair Phone** QR code inside the [Android companion app](android/README.md) or iOS companion app to stream live full-screen WebRTC video + 60 Hz tabletop pose directly over LAN P2P.
+- **Realistic Open-Source 3D Models & Auto Device Adaptation:** Includes compressed **CC-BY 4.0** 3D hardware silhouettes (**iPhone 17 Pro / Pro Max**, **iPhone 17 / 16 / 16 Plus**, **iPhone 16 Pro / Pro Max**) plus a parametric **Android (Adaptive)** flagship shell. Paired phones report screen geometry and Android `userAgentData` / `Build.MODEL` hints via `web-device` to auto-match the 3D shell and physics dimensions, with a 1-click **Phone Model & Finish** switcher (**Obsidian**, **Silver**, **Natural**, **Deep Blue**, **Sage**, **Cosmic Orange**). See [3D Assets & Credits](docs/ASSETS.md).
 - **Phone-Only Solo Mode:** Mobile visitors opening the site directly get an immediate full-screen **Elastic Tray** playground with handheld gyro calibration, touch-drag fallback, Web Audio catch/drop feedback, and a **Pair Desktop** modal.
-- **Interactive 3D UI Showcase (`3D UI Showcase`):** Switch between 3 built-in real-time Canvas2D demo screens (**Audio Deck**, **Weather Card**, **Stack Cards** — controllable remotely from a paired phone) or drop in your own **Local MP4**.
+- **Interactive 3D UI Showcase (`3D Studio`):** Switch between 3 built-in real-time Canvas2D demo screens (**Audio Deck**, **Weather Card**, **Stack Cards** — controllable remotely from a paired phone), drop in a **Local MP4**, share any browser **Tab / Window** (`getDisplayMedia`) onto the 3D WebGL screen, or embed a **Web / Figma** prototype URL.
 
 ## Run locally or set up ARKit 6DoF Pro with your AI agent
 
@@ -94,13 +95,14 @@ A preview of the **S2.1 Elastic Tray** experience: lift the tray to toss a ball 
 
 ---
 
-## Local ARKit 6DoF (Pro) & Native Mac Preview
+## Local Pro Mode (Android & iOS) & Native Mac Preview
 
-For full 6DoF metric translation + native ScreenCaptureKit mirroring over LAN:
+For full 60 fps low-latency Annex-B `H.264` (`P3D1` TCP) mirroring, 60–200 Hz IMU/pose streaming (`android-mediaprojection` & iOS ScreenCaptureKit), and full ARKit 6DoF spatial translation:
 
+- **Android Companion (`Android 10+`):** Supports both **L1 Room QR WebRTC P2P** (zero PC install) and **L2 Local Bridge** (Wi-Fi QR via `Pair Local Phone` in Studio, or wired USB via `adb reverse`). See [`android/README.md`](android/README.md).
 - **Native Mac app (`Apple Silicon`):** `npm run app:build && open "build/macos/Phone 3D Studio.app"` (ad-hoc signed; see [Mac setup & pairing notes](docs/MAC_APP.zh-CN.md)).
-- **Local Node bridge + Vite:** `npm start` (starts WebSocket bridge and studio server; requires **Node.js 24+**, **Xcode 27**, and **iOS 27** for the native ARKit companion).
-- **Docs & specs:** [Setup guide](docs/QUICKSTART.zh-CN.md) · [iPhone build details](ios/README.md) · [Product goal](docs/PRODUCT_GOAL.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [S2.1 evidence](docs/ELASTIC_TRAY.md)
+- **Local Node bridge + Vite:** `npm start` (starts WebSocket/TCP bridge and studio server; requires **Node.js 24+**, plus **Xcode 27 / iOS 27** for iOS builds).
+- **Docs & specs:** [Android companion](android/README.md) · [Setup guide](docs/QUICKSTART.zh-CN.md) · [iPhone build details](ios/README.md) · [Product goal](docs/PRODUCT_GOAL.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [S2.1 evidence](docs/ELASTIC_TRAY.md)
 
 ## Development and verification
 
@@ -108,6 +110,7 @@ For full 6DoF metric translation + native ScreenCaptureKit mirroring over LAN:
 npm run check
 npx tsc -p worker/tsconfig.json --noEmit
 swift test --package-path ios
+(cd android && ./gradlew testDebugUnitTest assembleDebug --no-daemon)
 ```
 
 - GitHub repository: <https://github.com/Popcornnnnnnnn/phone-3d-ui-studio>
