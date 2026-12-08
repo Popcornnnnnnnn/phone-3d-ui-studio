@@ -7,6 +7,7 @@ import {
 } from '../../shared/phoneGeometry.mjs'
 import { ALL_PUBLIC_ATTRIBUTIONS } from '../model/publicPhoneAssets'
 import type { PhoneAppearanceState } from '../model/usePhoneAppearance'
+import { StudioSelect } from '../workspace/StudioSelect'
 import { NativeDialog } from './NativeDialog'
 
 const ORDERED_PROFILES: readonly PhoneProfileId[] = [
@@ -46,30 +47,27 @@ export function DeviceAppearancePicker({
         )}
       </div>
 
-      <label className="workspace-select-row device-model-select">
+      <div className="workspace-select-row device-model-select">
         <span>Model</span>
-        <select
-          aria-label="Phone model"
+        <StudioSelect
+          ariaLabel="Phone model"
+          variant="drawer"
+          align="right"
           value={appearance.profileId}
-          onChange={(event) => {
-            const id = event.target.value as PhoneProfileId
+          options={ORDERED_PROFILES.map((id) => ({
+            value: id,
+            label:
+              id === 'android-adaptive' && appearance.detectedDevice?.modelHint
+                ? `Android (${appearance.detectedDevice.modelHint})`
+                : PHONE_PROFILES[id].name,
+          }))}
+          onChange={(nextValue) => {
+            const id = nextValue as PhoneProfileId
             appearance.setProfileId(id)
             onUserChange?.(id)
           }}
-        >
-          {ORDERED_PROFILES.map((id) => {
-            const label =
-              id === 'android-adaptive' && appearance.detectedDevice?.modelHint
-                ? `Android (${appearance.detectedDevice.modelHint})`
-                : PHONE_PROFILES[id].name
-            return (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            )
-          })}
-        </select>
-      </label>
+        />
+      </div>
 
       <div className="device-finish-row" role="group" aria-label="Chassis finish">
         {PHONE_FINISHES.map((finish) => {

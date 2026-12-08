@@ -138,6 +138,143 @@
   background: #e8edf5;
 }
 
+/* Prominent Pair Phone CTA & top-right onboarding callout */
+@keyframes pairPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgb(29 78 216 / 45%);
+  }
+  65% {
+    box-shadow: 0 0 0 6px rgb(29 78 216 / 0%);
+  }
+}
+
+.igloo-bracket-btn.pair-cta-btn {
+  background-color: rgb(255 255 255 / 92%);
+  border-color: #ffffff;
+  color: #141c2c;
+  font-weight: 600;
+  box-shadow: 0 0 24px rgb(255 255 255 / 34%), 0 8px 24px rgb(16 24 40 / 18%);
+  background-image:
+    linear-gradient(rgb(20 28 44 / 72%), rgb(20 28 44 / 72%)),
+    linear-gradient(rgb(20 28 44 / 72%), rgb(20 28 44 / 72%)),
+    linear-gradient(rgb(20 28 44 / 72%), rgb(20 28 44 / 72%)),
+    linear-gradient(rgb(20 28 44 / 72%), rgb(20 28 44 / 72%)),
+    linear-gradient(rgb(20 28 44 / 72%), rgb(20 28 44 / 72%)),
+    linear-gradient(rgb(20 28 44 / 72%), rgb(20 28 44 / 72%)),
+    linear-gradient(rgb(20 28 44 / 72%), rgb(20 28 44 / 72%)),
+    linear-gradient(rgb(20 28 44 / 72%), rgb(20 28 44 / 72%));
+}
+
+.igloo-bracket-btn.pair-cta-btn:not(:disabled):hover {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 0 30px rgb(255 255 255 / 55%), 0 10px 28px rgb(16 24 40 / 24%);
+}
+
+.igloo-bracket-btn.pair-cta-btn.is-paired {
+  background-color: rgb(224 246 255 / 95%);
+  border-color: #bfe8ff;
+  color: #0e2438;
+}
+
+.pair-cta-btn .webplay-code-chip {
+  background: rgb(20 28 44 / 10%);
+  color: #141c2c;
+  border: 1px solid rgb(20 28 44 / 16%);
+}
+
+.webplay-status-dot.pair-cta-pulse {
+  background: #1d4ed8;
+  animation: pairPulse 2s ease-out infinite;
+}
+
+.pair-guide-callout {
+  position: relative;
+  width: min(332px, calc(100vw - 48px));
+  padding: 12px 13px;
+  border-radius: 2px;
+  border: 1px solid rgb(255 255 255 / 34%);
+  background: rgb(18 25 38 / 84%);
+  backdrop-filter: blur(22px) saturate(145%);
+  box-shadow: 0 18px 48px rgb(8 12 20 / 34%);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  text-align: left;
+}
+
+.pair-guide-callout-arrow {
+  position: absolute;
+  top: -6px;
+  left: 58px;
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  border-top: 1px solid rgb(255 255 255 / 34%);
+  border-left: 1px solid rgb(255 255 255 / 34%);
+  background: rgb(18 25 38 / 92%);
+}
+
+.pair-guide-callout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9ecbff;
+}
+
+.pair-guide-callout-close {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 1px;
+  background: transparent;
+  color: rgb(255 255 255 / 72%);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pair-guide-callout-close:hover {
+  background: rgb(255 255 255 / 14%);
+  color: #ffffff;
+}
+
+.pair-guide-callout-copy {
+  margin: 0 0 10px;
+  font-size: 11px;
+  line-height: 1.48;
+  color: rgb(255 255 255 / 90%);
+}
+
+.pair-guide-callout-cta {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 1px;
+  background: #ffffff;
+  color: #141c2c;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.pair-guide-callout-cta:hover {
+  background: #e6eefb;
+}
+
 .studio-manifesto {
   max-width: 268px;
   text-align: right;
@@ -298,6 +435,10 @@
   .spatial-header { align-items: flex-start; }
   .spatial-header h1 { font-size: 20px; }
   .spatial-footer span { display: none; }
+}
+
+@media(max-width: 780px) {
+  .pair-guide-callout { display: none; }
 }
 
 @media(max-width: 720px) {

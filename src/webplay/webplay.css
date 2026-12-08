@@ -447,6 +447,159 @@
   background: var(--surface-hover);
 }
 
+.pair-guide-dialog {
+  max-width: min(576px, calc(100vw - 28px));
+  padding: 22px;
+}
+
+.pair-guide-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface-secondary);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-primary);
+}
+
+.pair-guide-banner.is-paired {
+  border-color: var(--accent);
+  background: var(--selection);
+  color: var(--selection-text);
+}
+
+.pair-guide-banner.is-error {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.pair-guide-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+}
+
+.pair-guide-stepper li {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface-secondary);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--text-tertiary);
+}
+
+.pair-guide-stepper li.is-active {
+  border-color: var(--accent);
+  background: var(--selection);
+  color: var(--selection-text);
+  font-weight: 600;
+}
+
+.pair-guide-stepper li.is-done {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.pair-guide-grid {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+
+.pair-guide-qr-col .webplay-dialog-qr {
+  margin-bottom: 8px;
+}
+
+.pair-guide-caption {
+  margin: 0 !important;
+  font-size: 10.5px !important;
+  text-align: center;
+  color: var(--text-tertiary) !important;
+}
+
+.pair-guide-subhead {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.pair-guide-steps {
+  display: grid;
+  gap: 11px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pair-guide-steps li {
+  display: grid;
+  gap: 3px;
+}
+
+.pair-guide-steps strong {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pair-guide-steps span {
+  font-size: 11px;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+.pair-guide-loopback {
+  margin: 12px 0 0 !important;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface-secondary);
+  font-size: 10.5px !important;
+  line-height: 1.48 !important;
+}
+
+.webplay-dialog-actions button.pair-dialog-done {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.webplay-dialog-actions button.pair-dialog-done:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+@media (max-width: 620px) {
+  .pair-guide-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pair-guide-stepper li {
+    font-size: 9px;
+    padding: 5px 4px;
+  }
+}
+
 /* Shared cards & inspector widgets */
 .webplay-demo-grid {
   display: grid;

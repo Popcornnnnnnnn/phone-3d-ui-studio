@@ -4,10 +4,11 @@ interface NativeDialogProps {
   open: boolean
   title: string
   onClose: () => void
+  className?: string
   children: ReactNode
 }
 
-export function NativeDialog({ open, title, onClose, children }: NativeDialogProps) {
+export function NativeDialog({ open, title, onClose, className = '', children }: NativeDialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -61,7 +62,7 @@ export function NativeDialog({ open, title, onClose, children }: NativeDialogPro
   return (
     <dialog
       ref={ref}
-      className="webplay-dialog"
+      className={'webplay-dialog' + (className ? ` ${className}` : '')}
       aria-labelledby={titleId}
       {...({ closedby: 'any' } as Record<string, unknown>)}
     >

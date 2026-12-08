@@ -29,6 +29,7 @@ import { fittedPhoneDisplayMetrics } from '../model/publicPhoneAssets'
 import { usePhoneAppearance } from '../model/usePhoneAppearance'
 import { SpatialPhoneModel } from '../spatial/SpatialPhoneModel'
 import { WorkspaceGrid } from '../spatial/WorkspaceGrid'
+import { StudioSelect } from '../workspace/StudioSelect'
 import { WorkspaceLighting } from '../workspace/WorkspaceLighting'
 import { DeviceAppearancePicker } from './DeviceAppearancePicker'
 import { PairPhoneControl } from './PairPhoneControl'
@@ -702,20 +703,21 @@ export function WebPlayWorkspace({
         <span className="webplay-dock-divider" aria-hidden="true" />
 
         <div className="webplay-dock-group">
-          <select
-            className="webplay-dock-select"
-            aria-label="Phone model"
+          <StudioSelect
+            ariaLabel="Phone model"
+            variant="dock"
+            placement="top"
+            align="left"
             value={appearance.profileId}
-            onChange={(event) => appearance.setProfileId(event.target.value as PhoneProfileId)}
-          >
-            {DOCK_MODELS.map((id) => (
-              <option key={id} value={id}>
-                {id === 'android-adaptive' && appearance.detectedDevice?.modelHint
+            options={DOCK_MODELS.map((id) => ({
+              value: id,
+              label:
+                id === 'android-adaptive' && appearance.detectedDevice?.modelHint
                   ? `Android (${appearance.detectedDevice.modelHint})`
-                  : PHONE_PROFILES[id].name}
-              </option>
-            ))}
-          </select>
+                  : PHONE_PROFILES[id].name,
+            }))}
+            onChange={(value) => appearance.setProfileId(value as PhoneProfileId)}
+          />
 
           <div className="webplay-dock-swatches" role="group" aria-label="Chassis finish">
             {PHONE_FINISHES.map((finish) => {

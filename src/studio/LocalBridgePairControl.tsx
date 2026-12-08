@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { NativeDialog } from '../webplay/NativeDialog'
 import { QrCodeSvg } from '../webplay/QrCodeSvg'
+import { StudioSelect } from '../workspace/StudioSelect'
 import { resolveBridgePairingHttpUrl } from './bridgePairingUrl'
 
 interface BridgePairingEndpoint {
@@ -98,19 +99,20 @@ export function LocalBridgePairControl() {
               Scan with the iPhone or Android companion app on the same Wi-Fi network, or connect Android over USB.
             </p>
             {payload && payload.endpoints.length > 1 && (
-              <label className="workspace-select-row">
-                Interface
-                <select
-                  value={selectedIndex}
-                  onChange={(event) => setSelectedIndex(Number(event.currentTarget.value))}
-                >
-                  {payload.endpoints.map((ep, idx) => (
-                    <option key={ep.url} value={idx}>
-                      {ep.name} · {ep.url}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="workspace-select-row">
+                <span>Interface</span>
+                <StudioSelect
+                  ariaLabel="Interface"
+                  variant="drawer"
+                  align="right"
+                  value={String(selectedIndex)}
+                  options={payload.endpoints.map((ep, idx) => ({
+                    value: String(idx),
+                    label: `${ep.name} · ${ep.url}`,
+                  }))}
+                  onChange={(value) => setSelectedIndex(Number(value))}
+                />
+              </div>
             )}
             <div className="webplay-dialog-qr">
               <QrCodeSvg

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppearance, type Appearance } from './appearance'
 import { SpatialExperience } from './spatial/SpatialExperience'
 import { WorkspaceConnection, WorkspaceInspector, WorkspaceStatus } from './workspace/WorkspaceUI'
+import { StudioSelect } from './workspace/StudioSelect'
 import { SpatialViewport } from './spatial/SpatialViewport'
 import { SpatialWorkspace } from './spatial/SpatialWorkspace'
 import { MarbleWorkspace } from './marble/MarbleWorkspace'
@@ -153,6 +154,14 @@ export function App() {
   const [visited, setVisited] = useState(() => new Set([activeWorkspace]))
   const [studioInspectorOpen, setStudioInspectorOpen] = useState(false)
   const [traySettingsOpen, setTraySettingsOpen] = useState(false)
+  const [pairDialogOpen, setPairDialogOpen] = useState(false)
+  const [pairCalloutDismissed, setPairCalloutDismissed] = useState(() => {
+    try {
+      return window.sessionStorage.getItem('phone3d.pairCalloutDismissed.v1') === '1'
+    } catch {
+      return false
+    }
+  })
   const { appearance } = useAppearance()
   useEffect(() => {
     if (!studioInspectorOpen) return
@@ -181,6 +190,15 @@ export function App() {
     }
     return () => { delete window.phoneStudioSetWorkspace }
   }, [navigate])
+
+  const dismissPairCallout = useCallback(() => {
+    setPairCalloutDismissed(true)
+    try {
+      window.sessionStorage.setItem('phone3d.pairCalloutDismissed.v1', '1')
+    } catch {
+      /* ignore */
+    }
+  }, [])
 
   if (showMobileController) {
     return (
@@ -215,6 +233,11 @@ export function App() {
   const rightDrawerOpen =
     (webTab === 'showcase' && studioInspectorOpen) ||
     (webTab === 'webplay' && traySettingsOpen)
+  const showPairCallout =
+    !rightDrawerOpen &&
+    (webTab === 'showcase' || webTab === 'webplay') &&
+    !sharedRoom.paired &&
+    !pairCalloutDismissed
 
   return (
     <div className="studio-app">
@@ -240,7 +263,12 @@ export function App() {
         <div className="studio-hud-right">
           <div className="studio-hud-actions">
             {(webTab === 'showcase' || webTab === 'webplay') && (
-              <PairPhoneControl sharedRoom={sharedRoom} />
+              <PairPhoneControl
+                sharedRoom={sharedRoom}
+                activeMode={webTab === 'webplay' ? 'webplay' : 'showcase'}
+                open={pairDialogOpen}
+                onOpenChange={setPairDialogOpen}
+              />
             )}
             {webTab === 'showcase' && (
               <button
@@ -262,39 +290,69 @@ export function App() {
                 Settings
               </button>
             )}
-            <label className="appearance-picker igloo-bracket-btn">
-              <span>Theme</span>
-              <select
-                aria-label="Theme"
-                value={appearance}
-                onChange={(event) => {
-                  const value = event.target.value as Appearance
-                  window.phoneStudioSetAppearance(value)
-                  const url = new URL(location.href)
-                  url.searchParams.set('appearance', value)
-                  history.replaceState(null, '', url)
-                }}
+            <StudioSelect
+              variant="hud"
+              align="right"
+              prefix="Theme"
+              ariaLabel="Theme"
+              value={appearance}
+              options={[
+                { value: 'light', label: 'Mist' },
+                { value: 'dark', label: 'Cryo' },
+                { value: 'system', label: 'Auto' },
+              ]}
+              onChange={(nextValue) => {
+                const value = nextValue as Appearance
+                window.phoneStudioSetAppearance(value)
+                const url = new URL(location.href)
+                url.searchParams.set('appearance', value)
+                history.replaceState(null, '', url)
+              }}
+            />
+          </div>
+          {showPairCallout ? (
+            <aside className="pair-guide-callout" aria-label="Pair phone onboarding tip">
+              <div className="pair-guide-callout-arrow" aria-hidden="true" />
+              <div className="pair-guide-callout-head">
+                <span>// Live Phone Link</span>
+                <button
+                  type="button"
+                  className="pair-guide-callout-close"
+                  aria-label="Dismiss pair phone tip"
+                  onClick={dismissPairCallout}
+                >
+                  ×
+                </button>
+              </div>
+              <p className="pair-guide-callout-copy">
+                {webTab === 'webplay'
+                  ? 'Scan QR with your real phone to tilt & flick marbles live.'
+                  : 'Scan QR with your real phone to tilt this 3D hardware live & auto-match your model.'}
+              </p>
+              <button
+                type="button"
+                className="pair-guide-callout-cta"
+                onClick={() => setPairDialogOpen(true)}
               >
-                <option value="light">Mist</option>
-                <option value="dark">Cryo</option>
-                <option value="system">Auto</option>
-              </select>
-            </label>
-          </div>
-          <div
-            className={
-              'studio-manifesto' +
-              (rightDrawerOpen || webTab === 'local' ? ' is-hidden' : '')
-            }
-            aria-hidden={rightDrawerOpen || webTab === 'local'}
-          >
-            <p className="studio-manifesto-title">////// Stage Manifesto</p>
-            <p className="studio-manifesto-copy">
-              {webTab === 'webplay'
-                ? '120 Hz Rapier physics on live 3D phone glass, solo or QR-paired.'
-                : 'Interactive 3D iPhone UI & live spatial sensor playground.'}
-            </p>
-          </div>
+                Open QR Guide →
+              </button>
+            </aside>
+          ) : (
+            <div
+              className={
+                'studio-manifesto' +
+                (rightDrawerOpen || webTab === 'local' ? ' is-hidden' : '')
+              }
+              aria-hidden={rightDrawerOpen || webTab === 'local'}
+            >
+              <p className="studio-manifesto-title">////// Stage Manifesto</p>
+              <p className="studio-manifesto-copy">
+                {webTab === 'webplay'
+                  ? '120 Hz Rapier physics on live 3D phone glass, solo or QR-paired.'
+                  : 'Interactive 3D iPhone UI & live spatial sensor playground.'}
+              </p>
+            </div>
+          )}
         </div>
       </nav>
       {webTab === 'webplay' ? (
@@ -1027,9 +1085,20 @@ function MirroringApp({
 
           <details className="workspace-disclosure">
             <summary>/// Scene</summary>
-            <label className="workspace-select-row">Background<select value={presetId} onChange={(event) => setPresetId(event.target.value)}>
-              {studioPresets.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label>
+            <div className="workspace-select-row">
+              <span>Background</span>
+              <StudioSelect
+                ariaLabel="Background"
+                variant="drawer"
+                align="right"
+                value={presetId}
+                options={studioPresets.map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                }))}
+                onChange={setPresetId}
+              />
+            </div>
             <div className="scene-toggle-grid" role="group" aria-label="Scene helpers">
               <button
                 className="scene-toggle"
