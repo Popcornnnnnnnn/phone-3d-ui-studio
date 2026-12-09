@@ -485,7 +485,8 @@
   align-items: center;
   gap: 7px;
   font-size: 11px;
-  color: var(--text-secondary);
+  color: var(--hud-ink);
+  text-shadow: var(--hud-shadow);
   pointer-events: none;
 }
 
@@ -493,7 +494,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--text-tertiary);
+  background: var(--hud-muted);
 }
 
 .workspace-stage-status.is-live i {
@@ -503,7 +504,12 @@
 
 .workspace-shell .spatial-viewport-toolbar { left: 22px; right: 20px; bottom: 20px; }
 .workspace-shell .spatial-viewport-toolbar button { font-size: 11px; padding: 5px 10px; min-height: 28px; }
-.workspace-shell .spatial-navigation-hint { font-size: 11px; }
+.workspace-shell .spatial-navigation-hint {
+  font-size: 11px;
+  color: var(--hud-ink);
+  opacity: 0.85;
+  text-shadow: var(--hud-shadow);
+}
 .workspace-shell .spatial-paused-label { left: 22px; right: 22px; bottom: 62px; }
 .workspace-shell .spatial-viewport.is-expanded { position: fixed; inset: 0; z-index: 1000; width: 100vw; height: 100dvh; }
 .workspace-shell .spatial-viewport.is-expanded .spatial-viewport-toolbar { top: 20px; bottom: auto; left: auto; right: 26px; }

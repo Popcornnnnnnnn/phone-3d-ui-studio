@@ -494,4 +494,375 @@ describe('webPlayProtocol and RoomConnection', () => {
     expect(streams).toEqual([fakeStream, null])
     conn.close()
   })
+
+  it('gates outgoing rtc-ice until rtc-offer is sent and buffers early incoming rtc-ice before rtc-offer on phone', async () => {
+    let desktopSocket: FakeWebSocket | null = null
+    function DesktopWS() {
+      desktopSocket = new FakeWebSocket()
+      return desktopSocket
+    }
+
+    class EarlyLocalIcePC {
+      iceConnectionState: RTCIceConnectionState = 'new'
+      onicecandidate: ((ev: { candidate: { toJSON(): RTCIceCandidateInit } | null }) => void) | null = null
+      oniceconnectionstatechange: (() => void) | null = null
+      onconnectionstatechange: unknown = null
+      ondatachannel: unknown = null
+      createDataChannel(label: string, options?: RTCDataChannelInit) {
+        return new FakeDataChannel(label, options)
+      }
+      async createOffer() { return { type: 'offer' as const, sdp: 'v=0\r\noffer-gated' } }
+      async setLocalDescription() {
+        // Emit a local LAN host candidate BEFORE setLocalDescription resolves
+        this.onicecandidate?.({
+          candidate: {
+            toJSON: () => ({ candidate: 'candidate:early-lan-host', sdpMid: '0', sdpMLineIndex: 0 }),
+          },
+        })
+      }
+      async setRemoteDescription() {}
+      async addIceCandidate() {}
+      close() {}
+    }
+
+    const desktopConn = new RoomConnection({
+      roomCode: 'ABCDEF',
+      role: 'desktop',
+      signalingOrigin: 'https://example.com',
+      WebSocketCtor: DesktopWS as unknown as typeof WebSocket,
+      RTCPeerConnectionCtor: EarlyLocalIcePC as unknown as typeof RTCPeerConnection,
+    })
+
+    desktopConn.connect()
+    desktopSocket!.emitOpen()
+    desktopSocket!.emitJson({ type: 'room-joined', roomCode: 'ABCDEF', role: 'desktop', peerConnected: true })
+
+    await vi.waitFor(() => expect(desktopSocket!.sent.length).toBeGreaterThanOrEqual(2))
+    const types = desktopSocket!.sent.map((raw) => (JSON.parse(raw) as { type: string }).type)
+    expect(types[0]).toBe('rtc-offer')
+    expect(types[1]).toBe('rtc-ice')
+    desktopConn.close()
+
+    // Phone side: rtc-ice arrives BEFORE rtc-offer while this.pc is still null
+    let phoneSocket: FakeWebSocket | null = null
+    const appliedByPhone: RTCIceCandidateInit[] = []
+    function PhoneWS() {
+      phoneSocket = new FakeWebSocket()
+      return phoneSocket
+    }
+    class PhonePC {
+      iceConnectionState: RTCIceConnectionState = 'new'
+      onicecandidate: unknown = null
+      oniceconnectionstatechange: unknown = null
+      onconnectionstatechange: unknown = null
+      ondatachannel: unknown = null
+      async setRemoteDescription() {}
+      async createAnswer() { return { type: 'answer' as const, sdp: 'v=0\r\nanswer' } }
+      async setLocalDescription() {}
+      async addIceCandidate(c: RTCIceCandidateInit) {
+        appliedByPhone.push(c)
+      }
+      close() {}
+    }
+
+    const phoneConn = new RoomConnection({
+      roomCode: 'ABCDEF',
+      role: 'phone',
+      signalingOrigin: 'https://example.com',
+      WebSocketCtor: PhoneWS as unknown as typeof WebSocket,
+      RTCPeerConnectionCtor: PhonePC as unknown as typeof RTCPeerConnection,
+    })
+
+    phoneConn.connect()
+    phoneSocket!.emitOpen()
+    phoneSocket!.emitJson({ type: 'room-joined', roomCode: 'ABCDEF', role: 'phone', peerConnected: true })
+
+    const preOfferCandidate = { candidate: 'candidate:pre-offer', sdpMid: '0', sdpMLineIndex: 0 }
+    phoneSocket!.emitJson({ type: 'rtc-ice', candidate: preOfferCandidate })
+    phoneSocket!.emitJson({ type: 'rtc-offer', sdp: 'v=0\r\noffer-from-desktop' })
+
+    await vi.waitFor(() => expect(appliedByPhone).toEqual([preOfferCandidate]))
+    phoneConn.close()
+  })
+
+  it('caps droppable relay bufferbloat, retries failed ICE once automatically, supports manual retryP2P, and measures RTT', async () => {
+    vi.useFakeTimers()
+    try {
+      let socket: FakeWebSocket | null = null
+      const pcs: RetryMockPC[] = []
+      const telemetries: Array<{ rttMs: number | null; iceState: string; p2pAttempts: number }> = []
+
+      function MockWS() {
+        socket = new FakeWebSocket()
+        return socket
+      }
+
+      class RetryMockPC {
+        iceConnectionState: RTCIceConnectionState = 'checking'
+        connectionState: RTCPeerConnectionState = 'connecting'
+        onicecandidate: unknown = null
+        oniceconnectionstatechange: (() => void) | null = null
+        onconnectionstatechange: (() => void) | null = null
+        ondatachannel: unknown = null
+        closed = false
+        channels: FakeDataChannel[] = []
+        createDataChannel(label: string, options?: RTCDataChannelInit) {
+          const dc = new FakeDataChannel(label, options)
+          this.channels.push(dc)
+          return dc
+        }
+        async createOffer() { return { type: 'offer' as const, sdp: 'v=0\r\nretry-offer' } }
+        async setLocalDescription() {}
+        async setRemoteDescription() {}
+        async addIceCandidate() {}
+        close() { this.closed = true }
+      }
+
+      function MockPCCtor() {
+        const pc = new RetryMockPC()
+        pcs.push(pc)
+        return pc
+      }
+
+      const conn = new RoomConnection({
+        roomCode: 'ABCDEF',
+        role: 'desktop',
+        signalingOrigin: 'https://example.com',
+        onTelemetry: (t) => telemetries.push(t),
+        WebSocketCtor: MockWS as unknown as typeof WebSocket,
+        RTCPeerConnectionCtor: MockPCCtor as unknown as typeof RTCPeerConnection,
+      })
+
+      conn.connect()
+      socket!.emitOpen()
+      socket!.emitJson({ type: 'room-joined', roomCode: 'ABCDEF', role: 'desktop', peerConnected: true })
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(pcs).toHaveLength(1)
+
+      // Relay backpressure cap: drops droppable pose above 1024 bytes, keeps reliable actions
+      socket!.bufferedAmount = 2048
+      expect(conn.send({ type: 'web-pose', seq: 1, sentAtMs: 100, quaternion: [0, 0, 0, 1] }, { droppable: true })).toBe(false)
+      expect(conn.send({ type: 'web-action', action: 'recenter' })).toBe(true)
+      socket!.bufferedAmount = 0
+
+      // ICE failure schedules one automatic retry after 2500ms
+      pcs[0].iceConnectionState = 'failed'
+      pcs[0].oniceconnectionstatechange?.()
+      await vi.advanceTimersByTimeAsync(2500)
+      expect(pcs).toHaveLength(2)
+      expect(pcs[0].closed).toBe(true)
+
+      // Manual retryP2P creates a fresh peer connection
+      expect(conn.retryP2P()).toBe(true)
+      await Promise.resolve()
+      expect(pcs).toHaveLength(3)
+      expect(pcs[1].closed).toBe(true)
+
+      // DataChannel ping replies over DataChannel and pong updates RTT telemetry
+      const poseDc = pcs[2].channels.find((c) => c.label === 'phone3d-pose')!
+      poseDc.open()
+      expect(conn.getStatus()).toBe('paired-p2p')
+      poseDc.onmessage?.({ data: JSON.stringify({ type: 'ping', atMs: Date.now() }) })
+      expect(poseDc.sent.some((s) => s.includes('"type":"pong"'))).toBe(true)
+
+      const now = Date.now()
+      poseDc.onmessage?.({ data: JSON.stringify({ type: 'pong', atMs: now - 14 }) })
+      expect(conn.getTelemetry().rttMs).toBe(14)
+      expect(telemetries.some((t) => t.rttMs === 14)).toBe(true)
+
+      conn.close()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('measures true end-to-end relay RTT via peer-ping/peer-pong, skips empty ICE candidates, and recovers from stalled or disconnected ICE', async () => {
+    vi.useFakeTimers()
+    try {
+      let socket: FakeWebSocket | null = null
+      const pcs: RecoveryMockPC[] = []
+
+      function MockWS() {
+        socket = new FakeWebSocket()
+        return socket
+      }
+
+      class RecoveryMockPC {
+        iceConnectionState: RTCIceConnectionState = 'checking'
+        connectionState: RTCPeerConnectionState = 'connecting'
+        onicecandidate: ((ev: { candidate: { toJSON(): RTCIceCandidateInit } | null }) => void) | null = null
+        oniceconnectionstatechange: (() => void) | null = null
+        onconnectionstatechange: (() => void) | null = null
+        ondatachannel: unknown = null
+        closed = false
+        channels: FakeDataChannel[] = []
+        createDataChannel(label: string, options?: RTCDataChannelInit) {
+          const dc = new FakeDataChannel(label, options)
+          this.channels.push(dc)
+          return dc
+        }
+        async createOffer() { return { type: 'offer' as const, sdp: 'v=0\r\nrecovery-offer' } }
+        async setLocalDescription() {
+          // Empty end-of-candidates signal must be skipped
+          this.onicecandidate?.({
+            candidate: { toJSON: () => ({ candidate: '', sdpMid: '0', sdpMLineIndex: 0 }) },
+          })
+        }
+        async setRemoteDescription() {}
+        async addIceCandidate() {}
+        close() { this.closed = true }
+      }
+
+      function MockPCCtor() {
+        const pc = new RecoveryMockPC()
+        pcs.push(pc)
+        return pc
+      }
+
+      const conn = new RoomConnection({
+        roomCode: 'ABCDEF',
+        role: 'desktop',
+        signalingOrigin: 'https://example.com',
+        WebSocketCtor: MockWS as unknown as typeof WebSocket,
+        RTCPeerConnectionCtor: MockPCCtor as unknown as typeof RTCPeerConnection,
+      })
+
+      conn.connect()
+      socket!.emitOpen()
+      socket!.emitJson({ type: 'room-joined', roomCode: 'ABCDEF', role: 'desktop', peerConnected: true })
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(pcs).toHaveLength(1)
+
+      // Empty end-of-candidates must NOT be transmitted
+      expect(socket!.sent.some((s) => s.includes('"type":"rtc-ice"'))).toBe(false)
+
+      // After 250ms in paired-relay, Desktop sends peer-ping (not server-only ping)
+      await vi.advanceTimersByTimeAsync(260)
+      expect(socket!.sent.some((s) => s.includes('"type":"peer-ping"'))).toBe(true)
+
+      // Incoming peer-ping gets echoed back as peer-pong, and peer-pong updates relay RTT
+      socket!.emitJson({ type: 'peer-ping', atMs: 12345 })
+      expect(socket!.sent.some((s) => s.includes('"type":"peer-pong"') && s.includes('12345'))).toBe(true)
+      socket!.emitJson({ type: 'peer-pong', atMs: Date.now() - 88 })
+      expect(conn.getTelemetry().rttMs).toBe(88)
+
+      // Stalled ICE in 'checking' triggers 1 bounded auto-retry after 6000ms + 2500ms
+      await vi.advanceTimersByTimeAsync(8500)
+      expect(pcs).toHaveLength(2)
+      expect(pcs[0].closed).toBe(true)
+
+      // Open P2P on pc2, then simulate ICE 'disconnected' while DataChannel still claims 'open'
+      const poseDc = pcs[1].channels.find((c) => c.label === 'phone3d-pose')!
+      poseDc.open()
+      expect(conn.getStatus()).toBe('paired-p2p')
+
+      // Stale peer-pong over WS while paired-p2p must be ignored
+      socket!.emitJson({ type: 'peer-pong', atMs: Date.now() - 999 })
+      expect(conn.getTelemetry().rttMs).toBeNull()
+
+      // Brief disconnect that recovers within 2s stays on P2P
+      pcs[1].iceConnectionState = 'disconnected'
+      pcs[1].oniceconnectionstatechange?.()
+      await vi.advanceTimersByTimeAsync(1000)
+      pcs[1].iceConnectionState = 'connected'
+      pcs[1].oniceconnectionstatechange?.()
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(conn.getStatus()).toBe('paired-p2p')
+      expect(pcs[1].closed).toBe(false)
+
+      // Persistent disconnect (>2s) tears down dead peer and falls back to paired-relay
+      pcs[1].iceConnectionState = 'disconnected'
+      pcs[1].oniceconnectionstatechange?.()
+      await vi.advanceTimersByTimeAsync(2100)
+      expect(pcs[1].closed).toBe(true)
+      expect(conn.getStatus()).toBe('paired-relay')
+
+      // Sends now route cleanly over WS relay instead of blackholing into dead DC
+      socket!.sent.length = 0
+      expect(conn.send({ type: 'web-action', action: 'recenter' })).toBe(true)
+      expect(socket!.sent.some((s) => s.includes('recenter'))).toBe(true)
+
+      conn.close()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('transitions phone back to paired-relay when accepting a retry rtc-offer while previously paired-p2p', async () => {
+    let phoneSocket: FakeWebSocket | null = null
+    const pcs: RetryAnswerPC[] = []
+    const statuses: RoomConnectionStatus[] = []
+
+    function PhoneWS() {
+      phoneSocket = new FakeWebSocket()
+      return phoneSocket
+    }
+    class RetryAnswerPC {
+      iceConnectionState: RTCIceConnectionState = 'new'
+      connectionState: RTCPeerConnectionState = 'new'
+      onicecandidate: unknown = null
+      oniceconnectionstatechange: unknown = null
+      onconnectionstatechange: unknown = null
+      ondatachannel: ((ev: { channel: FakeDataChannel }) => void) | null = null
+      closed = false
+      async setRemoteDescription() {}
+      async createAnswer() { return { type: 'answer' as const, sdp: 'v=0\r\nretry-answer' } }
+      async setLocalDescription() {}
+      async addIceCandidate() {}
+      close() { this.closed = true }
+      emitChannel(label: string) {
+        const dc = new FakeDataChannel(label)
+        this.ondatachannel?.({ channel: dc })
+        return dc
+      }
+    }
+    function MockPCCtor() {
+      const pc = new RetryAnswerPC()
+      pcs.push(pc)
+      return pc
+    }
+
+    const conn = new RoomConnection({
+      roomCode: 'ABCDEF',
+      role: 'phone',
+      signalingOrigin: 'https://example.com',
+      onStatus: (s) => statuses.push(s),
+      WebSocketCtor: PhoneWS as unknown as typeof WebSocket,
+      RTCPeerConnectionCtor: MockPCCtor as unknown as typeof RTCPeerConnection,
+    })
+
+    conn.connect()
+    phoneSocket!.emitOpen()
+    phoneSocket!.emitJson({ type: 'room-joined', roomCode: 'ABCDEF', role: 'phone', peerConnected: true })
+    phoneSocket!.emitJson({ type: 'rtc-offer', sdp: 'v=0\r\noffer-1' })
+    await vi.waitFor(() => expect(pcs).toHaveLength(1))
+    const dc1 = pcs[0].emitChannel('phone3d-pose')
+    dc1.open()
+    expect(conn.getStatus()).toBe('paired-p2p')
+
+    // Desktop initiates retryP2P() -> sends fresh rtc-offer before Phone's own ICE times out
+    phoneSocket!.emitJson({ type: 'rtc-offer', sdp: 'v=0\r\noffer-retry-2' })
+    await vi.waitFor(() => expect(pcs).toHaveLength(2))
+
+    // Old peer and DataChannel must be closed and status must NOT stay falsely stuck in paired-p2p
+    expect(pcs[0].closed).toBe(true)
+    expect(dc1.readyState).toBe('closed')
+    expect(conn.getStatus()).toBe('paired-relay')
+
+    // Relayed peer-pong RTT and sends work cleanly while awaiting the replacement DataChannel
+    phoneSocket!.emitJson({ type: 'peer-pong', atMs: Date.now() - 62 })
+    expect(conn.getTelemetry().rttMs).toBe(62)
+    phoneSocket!.sent.length = 0
+    expect(conn.send({ type: 'web-action', action: 'recenter' })).toBe(true)
+    expect(phoneSocket!.sent.some((s) => s.includes('recenter'))).toBe(true)
+
+    // Once replacement DataChannel opens, Phone upgrades cleanly back to paired-p2p
+    const dc2 = pcs[1].emitChannel('phone3d-pose')
+    dc2.open()
+    expect(conn.getStatus()).toBe('paired-p2p')
+    expect(statuses).toEqual(['connecting', 'paired-relay', 'paired-p2p', 'paired-relay', 'paired-p2p'])
+    conn.close()
+  })
 })

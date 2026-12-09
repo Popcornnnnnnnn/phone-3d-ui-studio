@@ -110,8 +110,10 @@ export function parseWebPlayMessage(value) {
       return v
     case 'ping':
     case 'pong':
+    case 'peer-ping':
+    case 'peer-pong':
       if (!Number.isFinite(v.atMs)) return null
-      return v
+      return { type: v.type, atMs: v.atMs }
     case 'room-error':
       if (typeof v.code !== 'string' || typeof v.message !== 'string') return null
       return v

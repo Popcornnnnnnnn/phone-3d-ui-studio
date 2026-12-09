@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useI18n } from '../i18n'
+import { formatFinishLabel, useI18n } from '../i18n'
 import {
   PHONE_FINISHES,
   PHONE_PROFILES,
@@ -35,7 +35,7 @@ export function DeviceAppearancePicker({
   onAutoMatch?: () => void
   compact?: boolean
 }) {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const [creditsOpen, setCreditsOpen] = useState(false)
 
   return (
@@ -74,14 +74,15 @@ export function DeviceAppearancePicker({
       <div className="device-finish-row" role="group" aria-label="Chassis finish">
         {PHONE_FINISHES.map((finish) => {
           const active = appearance.finishId === finish.id
+          const localizedLabel = formatFinishLabel(locale, finish.id, finish.label)
           return (
             <button
               key={finish.id}
               type="button"
               className={'device-swatch' + (active ? ' is-active' : '')}
               aria-pressed={active}
-              aria-label={finish.label}
-              title={finish.label}
+              aria-label={localizedLabel}
+              title={localizedLabel}
               style={{ backgroundColor: finish.swatch }}
               onClick={() => {
                 appearance.setFinishId(finish.id)
@@ -90,7 +91,9 @@ export function DeviceAppearancePicker({
             />
           )
         })}
-        <span className="device-finish-name">{appearance.finish.label}</span>
+        <span className="device-finish-name">
+          {formatFinishLabel(locale, appearance.finishId, appearance.finish.label)}
+        </span>
       </div>
 
       <div className="device-picker-foot">

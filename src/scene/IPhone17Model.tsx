@@ -597,7 +597,15 @@ export function IPhone17Model({
             </>
           }
         >
-          <Suspense fallback={<ProceduralIPhone17Shell />}>
+          <Suspense
+            fallback={
+              <>
+                <ProceduralIPhone17Shell />
+                <ScreenSurface media={screenMedia} orientation={orientation} webEmbedUrl={webEmbedUrl} />
+                <DynamicIslandSurface />
+              </>
+            }
+          >
             <PublicPhoneGlbAsset
               asset={publicAsset}
               profile={profile}

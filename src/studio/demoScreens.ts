@@ -386,8 +386,8 @@ export class DemoScreenRenderer {
     )
 
     const cards = [
-      { app: 'Elastic Tray', title: '120 Hz Physics Active', detail: 'Tilt phone to roll, flick upward to toss.' },
-      { app: 'Spatial Link', title: 'Low-Latency Room Sync', detail: 'WebRTC DataChannel with automatic relay.' },
+      { app: 'Spatial Engine', title: '60 Hz Gyro & 6DoF Pose', detail: 'Real-time orientation synced to 3D hardware.' },
+      { app: 'Spatial Link', title: 'Low-Latency Room Sync', detail: 'Unordered WebRTC DataChannel with relay fallback.' },
       { app: '3D UI Studio', title: 'Real-Time Glass Reflections', detail: 'Specular coat responds live to orientation.' },
     ]
 
