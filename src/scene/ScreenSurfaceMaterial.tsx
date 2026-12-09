@@ -13,6 +13,22 @@ import {
 } from '../studio/screenMedia'
 import { screenFragmentShader, screenVertexShader } from './screenSurfaceShader'
 
+function bindVideoFrameSync(texture: VideoTexture, el: HTMLVideoElement): () => void {
+  const markDirty = () => {
+    if (el.readyState >= 2) {
+      texture.needsUpdate = true
+    }
+  }
+  markDirty()
+  el.addEventListener('loadeddata', markDirty)
+  el.addEventListener('seeked', markDirty)
+  return () => {
+    el.removeEventListener('loadeddata', markDirty)
+    el.removeEventListener('seeked', markDirty)
+    texture.dispose()
+  }
+}
+
 interface ScreenSurfaceMaterialProps {
   media: ScreenMedia | null
   orientation: ScreenOrientation
@@ -36,10 +52,19 @@ export function ScreenSurfaceMaterial({
     nextTexture.generateMipmaps = false
     nextTexture.wrapS = ClampToEdgeWrapping
     nextTexture.wrapT = ClampToEdgeWrapping
+    if (media.element.readyState >= 2) {
+      nextTexture.needsUpdate = true
+    }
     return nextTexture
   }, [media])
 
-  useEffect(() => () => videoTexture?.dispose(), [videoTexture])
+  useEffect(() => {
+    if (!videoTexture) return
+    if (!media || media.kind !== 'video') {
+      return () => videoTexture.dispose()
+    }
+    return bindVideoFrameSync(videoTexture, media.element)
+  }, [media, videoTexture])
 
   const texture = media?.kind === 'texture' ? media.texture : videoTexture
 

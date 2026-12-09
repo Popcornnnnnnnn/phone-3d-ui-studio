@@ -21,8 +21,8 @@ export interface ShowreelTrackData {
 }
 
 export interface ShowreelChapterAsset {
-  mode: 'video' | 'composite'
-  videoUrl: string
+  mode: 'video' | 'composite' | 'screen'
+  videoUrl?: string
   posterUrl?: string
   screenVideoUrl?: string
   trackUrl?: string

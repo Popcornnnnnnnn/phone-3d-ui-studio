@@ -331,6 +331,21 @@ export function LandingView({
                         loop
                         playsInline
                       />
+                    ) : asset?.screenVideoUrl ? (
+                      <div className={`landing-showcase-phone-stage is-${id}`}>
+                        <div className="landing-showcase-phone-bezel">
+                          <span className="landing-showcase-phone-island" aria-hidden="true" />
+                          <video
+                            className={'landing-showcase-phone-video' + (asset.mirrorVideo ? ' is-mirrored' : '')}
+                            src={resolveShowreelAssetUrl(asset.screenVideoUrl)}
+                            poster={asset.posterUrl ? resolveShowreelAssetUrl(asset.posterUrl) : undefined}
+                            autoPlay
+                            muted
+                            loop
+                            playsInline
+                          />
+                        </div>
+                      </div>
                     ) : (
                       <ChapterSchematic id={id} />
                     )}

@@ -23,6 +23,7 @@ function ShowreelRig({
   playing,
   renderer,
   screenVideoMedia,
+  expectScreenVideo,
   trackData,
   handVideoRef,
   assetOffsetMs,
@@ -34,6 +35,7 @@ function ShowreelRig({
   playing: boolean
   renderer: DemoScreenRenderer
   screenVideoMedia: ScreenMedia | null
+  expectScreenVideo: boolean
   trackData: ShowreelTrackData | null
   handVideoRef: React.RefObject<HTMLVideoElement | null>
   assetOffsetMs: number
@@ -84,7 +86,7 @@ function ShowreelRig({
           sampled.p[2] * 0.65,
         )
       }
-      if (!screenVideoMedia) {
+      if (!screenVideoMedia && !expectScreenVideo) {
         renderer.draw(state.clock.elapsedTime * 1000, { x: 0, y: 0 })
       }
       return
@@ -137,7 +139,9 @@ function ShowreelRig({
 
     const tiltX = MathUtils.clamp((yaw + 0.2) * 0.85, -1, 1)
     const tiltY = MathUtils.clamp(pitch * 1.1, -1, 1)
-    renderer.draw(state.clock.elapsedTime * 1000, { x: tiltX, y: tiltY })
+    if (!screenVideoMedia && !expectScreenVideo) {
+      renderer.draw(state.clock.elapsedTime * 1000, { x: tiltX, y: tiltY })
+    }
   })
 
   return (
@@ -147,7 +151,7 @@ function ShowreelRig({
         animate={false}
         view="hero"
         orientation="portrait"
-        screenMedia={screenVideoMedia ?? renderer.media}
+        screenMedia={screenVideoMedia ?? (expectScreenVideo ? null : renderer.media)}
         profile={profile}
         finishId="natural"
       />
@@ -172,24 +176,19 @@ export function HeroShowreelStage({
 }) {
   const { colorScheme } = useAppearance()
   const stageRef = useRef<HTMLDivElement | null>(null)
+  const preloadBinRef = useRef<HTMLDivElement | null>(null)
   const handVideoRef = useRef<HTMLVideoElement | null>(null)
   const interactingRef = useRef(false)
   const [stageVisible, setStageVisible] = useState(true)
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window === 'undefined' ? 1440 : window.innerWidth,
   )
-  const [screenVideoEntry, setScreenVideoEntry] = useState<{
-    url: string
-    media: ScreenMedia
-  } | null>(null)
+  const [screenVideoCache, setScreenVideoCache] = useState<Record<string, ScreenMedia>>({})
 
   const asset: ShowreelChapterAsset | undefined = manifest.chapters[chapter]
-  const screenVideoMedia =
-    asset?.mode === 'composite' &&
-    asset.screenVideoUrl &&
-    screenVideoEntry?.url === asset.screenVideoUrl
-      ? screenVideoEntry.media
-      : null
+  const activeScreenUrl =
+    asset?.mode === 'composite' || asset?.mode === 'screen' ? asset.screenVideoUrl : undefined
+  const screenVideoMedia = activeScreenUrl ? (screenVideoCache[activeScreenUrl] ?? null) : null
   const activeTrack = trackCache[chapter] ?? null
   const renderer = useMemo(() => new DemoScreenRenderer(), [])
   useEffect(() => () => renderer.dispose(), [renderer])
@@ -230,45 +229,88 @@ export function HeroShowreelStage({
     }
   }, [asset?.videoUrl, playing, stageVisible])
 
-  // Load optional screenVideoUrl onto the 3D glass when composite chapter provides one
+  // Preload and cache all configured chapter screen videos across chapter switches
   useEffect(() => {
-    const targetUrl = asset?.mode === 'composite' ? asset.screenVideoUrl : undefined
-    if (!targetUrl) return
+    const urls = Array.from(
+      new Set(
+        Object.values(manifest.chapters)
+          .filter(
+            (item): item is ShowreelChapterAsset & { screenVideoUrl: string } =>
+              Boolean(
+                item &&
+                  (item.mode === 'composite' || item.mode === 'screen') &&
+                  item.screenVideoUrl,
+              ),
+          )
+          .map((item) => item.screenVideoUrl),
+      ),
+    )
+    if (urls.length === 0) return
+
     let cancelled = false
-    const video = document.createElement('video')
-    video.src = resolveShowreelAssetUrl(targetUrl)
-    video.muted = true
-    video.loop = true
-    video.playsInline = true
-    video.crossOrigin = 'anonymous'
-    const onLoaded = () => {
-      if (cancelled) return
-      setScreenVideoEntry({
-        url: targetUrl,
-        media: {
-          kind: 'video',
-          name: 'Recorded Screen',
-          width: video.videoWidth || 585,
-          height: video.videoHeight || 1266,
-          element: video,
-        },
-      })
-      if (playing && stageVisible) {
-        void video.play().catch(() => {})
+    const cleanups: Array<() => void> = []
+
+    for (const url of urls) {
+      const video = document.createElement('video')
+      video.src = resolveShowreelAssetUrl(url)
+      video.muted = true
+      video.loop = true
+      video.playsInline = true
+      video.preload = 'auto'
+      video.crossOrigin = 'anonymous'
+
+      let primed = false
+      const onLoadedData = () => {
+        if (cancelled) return
+        if (!primed && video.currentTime === 0) {
+          primed = true
+          try {
+            video.currentTime = 0.05
+          } catch {
+            // ignore seek failure if range not yet buffered
+          }
+        }
+        setScreenVideoCache((prev) => ({
+          ...prev,
+          [url]: {
+            kind: 'video',
+            name: 'Recorded Screen',
+            width: video.videoWidth || 586,
+            height: video.videoHeight || 1274,
+            element: video,
+          },
+        }))
       }
+
+      video.addEventListener('loadeddata', onLoadedData, { once: true })
+      ;(preloadBinRef.current ?? stageRef.current)?.appendChild(video)
+      video.load()
+
+      cleanups.push(() => {
+        video.removeEventListener('loadeddata', onLoadedData)
+        video.pause()
+        video.removeAttribute('src')
+        video.load()
+        video.remove()
+      })
     }
-    video.addEventListener('loadedmetadata', onLoaded)
+
     return () => {
       cancelled = true
-      video.removeEventListener('loadedmetadata', onLoaded)
-      video.pause()
-      video.removeAttribute('src')
-      video.load()
+      for (const cleanup of cleanups) {
+        cleanup()
+      }
     }
-  }, [asset?.mode, asset?.screenVideoUrl, playing, stageVisible])
+  }, [manifest])
 
-  // Keep secondary screen video tightly locked to hand video playback
+  // Play active cached screen video, pause inactive ones, and lock composite sync
   useEffect(() => {
+    for (const [url, media] of Object.entries(screenVideoCache)) {
+      if (url !== activeScreenUrl && media.kind === 'video') {
+        media.element.pause()
+      }
+    }
+
     if (!screenVideoMedia || screenVideoMedia.kind !== 'video') return
     const handEl = handVideoRef.current
     const screenEl = screenVideoMedia.element
@@ -285,7 +327,7 @@ export function HeroShowreelStage({
       }
     }, 120)
     return () => window.clearInterval(syncTimer)
-  }, [asset?.offsetMs, playing, screenVideoMedia, stageVisible])
+  }, [activeScreenUrl, asset?.offsetMs, playing, screenVideoCache, screenVideoMedia, stageVisible])
 
   const isDesktopLayout = viewportWidth >= 960
   const isCompactMobile = viewportWidth < 760
@@ -302,7 +344,7 @@ export function HeroShowreelStage({
     ? [rigOffsetX * 0.44, 0.08, 0]
     : [0, rigBaseY * 0.65, 0]
 
-  if (asset?.mode === 'video') {
+  if (asset?.mode === 'video' && asset.videoUrl) {
     return (
       <div ref={stageRef} className="landing-stage-canvas landing-stage-video-wrap">
         <video
@@ -321,7 +363,8 @@ export function HeroShowreelStage({
 
   return (
     <div ref={stageRef} className="landing-stage-canvas">
-      {asset?.mode === 'composite' && (
+      <div ref={preloadBinRef} className="landing-stage-preload-bin" aria-hidden="true" />
+      {asset?.mode === 'composite' && asset.videoUrl && (
         <div className="landing-stage-composite-bg" aria-hidden="true">
           <video
             ref={handVideoRef}
@@ -381,6 +424,7 @@ export function HeroShowreelStage({
           playing={playing}
           renderer={renderer}
           screenVideoMedia={screenVideoMedia}
+          expectScreenVideo={Boolean(activeScreenUrl)}
           trackData={asset?.mode === 'composite' ? activeTrack : null}
           handVideoRef={handVideoRef}
           assetOffsetMs={asset?.offsetMs ?? 0}

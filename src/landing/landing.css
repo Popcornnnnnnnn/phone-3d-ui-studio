@@ -75,6 +75,16 @@
   filter: saturate(0.92) contrast(1.04);
 }
 
+.landing-stage-preload-bin {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  opacity: 0.001;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: -1;
+}
+
 .is-mirrored {
   transform: scaleX(-1);
 }
@@ -596,6 +606,65 @@
   display: block;
 }
 
+.landing-showcase-phone-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  perspective: 960px;
+  background:
+    radial-gradient(circle at 50% 44%, rgb(125 211 252 / 16%), transparent 62%),
+    linear-gradient(to right, rgb(255 255 255 / 5%) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(to bottom, rgb(255 255 255 / 5%) 1px, transparent 1px) 0 0 / 28px 28px;
+}
+
+.landing-showcase-phone-bezel {
+  position: relative;
+  height: 100%;
+  max-height: 360px;
+  aspect-ratio: 586 / 1274;
+  padding: 5px;
+  border-radius: 26px;
+  background: linear-gradient(155deg, #2e394d, #0d121b 50%, #242d3e);
+  border: 1px solid rgb(255 255 255 / 26%);
+  box-shadow:
+    0 24px 48px rgb(0 0 0 / 56%),
+    inset 0 0 0 1px rgb(255 255 255 / 12%);
+  transform: rotateY(-10deg) rotateX(4deg);
+}
+
+.landing-showcase-phone-stage.is-screen .landing-showcase-phone-bezel {
+  transform: rotateY(8deg) rotateX(3deg);
+}
+
+.landing-showcase-phone-stage.is-pose .landing-showcase-phone-bezel {
+  transform: rotateY(-12deg) rotateX(7deg) rotateZ(-2deg);
+}
+
+.landing-showcase-phone-island {
+  position: absolute;
+  top: calc(5px + 1.65%);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 25.5%;
+  height: 2.75%;
+  border-radius: 999px;
+  background: #05070b;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.landing-showcase-phone-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 21px;
+  display: block;
+  background: #070a10;
+}
+
 /* Technical Schematic Placeholders when recorded clips are not yet installed */
 .landing-schematic {
   position: relative;
@@ -953,8 +1022,8 @@
       180deg,
       rgb(162 170 184 / 24%) 0%,
       transparent 16%,
-      rgb(162 170 184 / 86%) 46%,
-      rgb(144 152 168 / 98%) 68%
+      rgb(162 170 184 / 88%) 39%,
+      rgb(144 152 168 / 98%) 60%
     );
   }
 
@@ -963,8 +1032,8 @@
       180deg,
       rgb(9 13 20 / 32%) 0%,
       transparent 16%,
-      rgb(9 13 20 / 88%) 46%,
-      rgb(9 13 20 / 98%) 68%
+      rgb(9 13 20 / 90%) 39%,
+      rgb(9 13 20 / 98%) 60%
     );
   }
 

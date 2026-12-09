@@ -1,4 +1,20 @@
 {
   "version": 1,
-  "chapters": {}
+  "chapters": {
+    "sync": {
+      "mode": "screen",
+      "screenVideoUrl": "./showreel/sync-screen.mp4",
+      "posterUrl": "./showreel/sync-poster.jpg"
+    },
+    "screen": {
+      "mode": "screen",
+      "screenVideoUrl": "./showreel/screen-screen.mp4",
+      "posterUrl": "./showreel/screen-poster.jpg"
+    },
+    "pose": {
+      "mode": "screen",
+      "screenVideoUrl": "./showreel/pose-screen.mp4",
+      "posterUrl": "./showreel/pose-poster.jpg"
+    }
+  }
 }
