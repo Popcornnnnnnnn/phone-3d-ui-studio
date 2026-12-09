@@ -141,10 +141,15 @@ export function App() {
 
   const [mode, setMode] = useState(() => {
     const paramMode = initialParams.get('mode')
-    if (paramMode === 'spatial') return 'spatial'
+    const tabParam = initialParams.get('tab')
+    if (paramMode === 'spatial' || tabParam === 'arkit') return 'spatial'
     return desktop ? 'spatial' : 'mirroring'
   })
-  const [experience, setExperience] = useState<'tracking' | 'marble'>(() => initialParams.get('experience') === 'tracking' ? 'tracking' : 'marble')
+  const [experience, setExperience] = useState<'tracking' | 'marble'>(() =>
+    initialParams.get('experience') === 'tracking' || initialParams.get('tab') === 'arkit'
+      ? 'tracking'
+      : 'marble',
+  )
   const [webTab, setWebTab] = useState<WebWorkspaceTab>(() => {
     const tabParam = initialParams.get('tab')
     if (hasExplicitLocalParam || tabParam === 'pro' || tabParam === 'local' || tabParam === 'arkit') return 'local'

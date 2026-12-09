@@ -342,7 +342,12 @@ export class RoomConnection {
         this.setStatus('waiting-peer')
         return
       case 'rtc-offer':
-        if (this.options.role === 'phone') void this.acceptOffer(msg.sdp)
+        if (
+          this.options.role === 'phone' &&
+          (this.status === 'paired-relay' || this.status === 'paired-p2p')
+        ) {
+          void this.acceptOffer(msg.sdp)
+        }
         return
       case 'rtc-answer':
         if (this.options.role === 'desktop' && this.pc) {
@@ -405,7 +410,8 @@ export class RoomConnection {
         return
       }
       case 'pong': {
-        if (via === 'ws' && this.status === 'paired-p2p') return
+        if (via === 'dc' && this.status !== 'paired-p2p') return
+        if (via === 'ws' && this.status !== 'paired-relay') return
         const sample = Date.now() - msg.atMs
         if (Number.isFinite(sample) && sample >= 0 && sample < 30_000) {
           const prev = this.telemetry.rttMs

@@ -131,7 +131,7 @@ export function LandingView({
               <p>{t.landingTier1Body}</p>
               <div className="landing-tier-actions">
                 <button type="button" className="landing-tier-btn is-primary" onClick={onPairPhone}>
-                  {t.landingTier1Cta}
+                  {isMobile ? t.landingPairMobileCta : t.landingTier1Cta}
                 </button>
               </div>
             </article>

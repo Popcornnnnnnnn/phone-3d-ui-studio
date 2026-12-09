@@ -865,4 +865,53 @@ describe('webPlayProtocol and RoomConnection', () => {
     expect(statuses).toEqual(['connecting', 'paired-relay', 'paired-p2p', 'paired-relay', 'paired-p2p'])
     conn.close()
   })
+
+  it('ignores stray rtc-offer and stale pong telemetry while waiting-peer or mismatched transport', async () => {
+    let phoneSocket: FakeWebSocket | null = null
+    let pcCount = 0
+
+    function PhoneWS() {
+      phoneSocket = new FakeWebSocket()
+      return phoneSocket
+    }
+    class CountingPC {
+      iceConnectionState: RTCIceConnectionState = 'new'
+      connectionState: RTCPeerConnectionState = 'new'
+      onicecandidate: unknown = null
+      oniceconnectionstatechange: unknown = null
+      onconnectionstatechange: unknown = null
+      ondatachannel: ((ev: { channel: FakeDataChannel }) => void) | null = null
+      constructor() { pcCount += 1 }
+      async setRemoteDescription() {}
+      async createAnswer() { return { type: 'answer' as const, sdp: 'v=0\r\nanswer' } }
+      async setLocalDescription() {}
+      async addIceCandidate() {}
+      close() {}
+    }
+
+    const conn = new RoomConnection({
+      roomCode: 'ABCDEF',
+      role: 'phone',
+      signalingOrigin: 'https://example.com',
+      WebSocketCtor: PhoneWS as unknown as typeof WebSocket,
+      RTCPeerConnectionCtor: CountingPC as unknown as typeof RTCPeerConnection,
+    })
+
+    conn.connect()
+    phoneSocket!.emitOpen()
+    phoneSocket!.emitJson({ type: 'room-joined', roomCode: 'ABCDEF', role: 'phone', peerConnected: false })
+    expect(conn.getStatus()).toBe('waiting-peer')
+
+    // Stray rtc-offer while waiting-peer must be ignored without creating a PeerConnection
+    phoneSocket!.emitJson({ type: 'rtc-offer', sdp: 'v=0\r\nstray-offer' })
+    await Promise.resolve()
+    expect(pcCount).toBe(0)
+    expect(conn.getStatus()).toBe('waiting-peer')
+
+    // Stale WS pong while waiting-peer must not populate rttMs
+    phoneSocket!.emitJson({ type: 'pong', atMs: Date.now() - 123 })
+    expect(conn.getTelemetry().rttMs).toBeNull()
+
+    conn.close()
+  })
 })

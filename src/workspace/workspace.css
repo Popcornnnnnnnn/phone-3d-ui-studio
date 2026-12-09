@@ -539,6 +539,12 @@
   }
 }
 
+@media(max-width: 920px) {
+  .workspace-inspector.is-drawer {
+    top: 104px;
+  }
+}
+
 @media(max-width: 760px) {
   :root:not([data-desktop=true]) .workspace-shell { overflow: visible; }
   :root:not([data-desktop=true]) .workspace-content:not(.is-overlay) { grid-template-columns: 1fr; }
@@ -557,10 +563,16 @@
     left: 14px;
   }
   .workspace-inspector.is-drawer {
-    top: 108px;
+    top: 118px;
     right: 12px;
     left: 12px;
     bottom: 66px;
     width: auto;
+  }
+}
+
+@media(max-width: 520px) {
+  .workspace-inspector.is-drawer {
+    top: 142px;
   }
 }

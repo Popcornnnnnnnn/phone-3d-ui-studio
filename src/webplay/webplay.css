@@ -459,6 +459,23 @@
   padding: 22px;
 }
 
+.local-bridge-dialog {
+  max-width: min(504px, calc(100vw - 28px));
+  padding: 22px;
+}
+
+.local-bridge-dialog .studio-select.is-variant-drawer {
+  max-width: 330px;
+}
+
+.local-bridge-dialog .studio-select-menu {
+  max-width: min(360px, calc(100vw - 48px));
+}
+
+.local-bridge-cmd {
+  margin-bottom: 14px;
+}
+
 .pair-guide-banner {
   display: flex;
   align-items: center;

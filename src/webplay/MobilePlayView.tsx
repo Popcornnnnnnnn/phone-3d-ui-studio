@@ -94,8 +94,26 @@ export function MobilePlayView({
 
   const rawBodyQuatRef = useRef<[number, number, number, number] | null>(null)
   const pairedCalRef = useRef<ReturnType<typeof calibrateTabletopYaw>>(null)
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null)
+  const mountedRef = useRef(true)
   const seqRef = useRef(0)
   const lastPoseSendMsRef = useRef(0)
+
+  const releaseWakeLock = useCallback(() => {
+    const sentinel = wakeLockRef.current
+    wakeLockRef.current = null
+    if (sentinel) {
+      void sentinel.release().catch(() => {})
+    }
+  }, [])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      releaseWakeLock()
+    }
+  }, [releaseWakeLock])
 
   const sendLocalDeviceInfo = useCallback(
     (explicitProfileId?: PhoneProfileId | null, explicitFinishId?: PhoneFinishId | null) => {
@@ -252,8 +270,17 @@ export function MobilePlayView({
             : 'Motion sensors are unavailable here. Use the screen remote controls below.',
       )
     }
-    if ('wakeLock' in navigator) {
-      void navigator.wakeLock.request('screen').catch(() => {})
+    if ('wakeLock' in navigator && !wakeLockRef.current) {
+      void navigator.wakeLock
+        .request('screen')
+        .then((sentinel) => {
+          if (!mountedRef.current) {
+            void sentinel.release().catch(() => {})
+            return
+          }
+          wakeLockRef.current = sentinel
+        })
+        .catch(() => {})
     }
     setGateOpen(false)
   }, [locale])
@@ -313,6 +340,7 @@ export function MobilePlayView({
     setPairedSnapshot(null)
     setGateOpen(false)
     setMotionActive(false)
+    releaseWakeLock()
     pairedCalRef.current = null
     const url = new URL(window.location.href)
     url.searchParams.delete('pair')
@@ -523,9 +551,15 @@ export function MobilePlayView({
 
       {isPairedMode && (
         <footer className="mobile-play-bar">
-          <button type="button" className="is-primary" onClick={recenter}>
-            {t.mobileRecenter}
-          </button>
+          {motionActive ? (
+            <button type="button" className="is-primary" onClick={recenter}>
+              {t.mobileRecenter}
+            </button>
+          ) : (
+            <button type="button" className="is-primary" onClick={() => void startWithSensors()}>
+              {t.mobileEnableMotion}
+            </button>
+          )}
         </footer>
       )}
 

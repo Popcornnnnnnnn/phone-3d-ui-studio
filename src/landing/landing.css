@@ -807,6 +807,12 @@
   }
 }
 
+@media (max-width: 860px) {
+  .landing-hero {
+    padding-top: 120px;
+  }
+}
+
 @media (max-width: 760px) {
   .landing-hero {
     padding: 126px 14px 40px;

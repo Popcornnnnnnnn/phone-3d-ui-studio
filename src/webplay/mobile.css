@@ -275,6 +275,26 @@
   color: rgb(255 255 255 / 86%);
 }
 
+:root[data-color-scheme="light"] .mobile-showcase-remote {
+  color: #101726;
+}
+
+:root[data-color-scheme="light"] .mobile-remote-copy {
+  color: #253046;
+}
+
+:root[data-color-scheme="light"] .mobile-showcase-remote .mobile-remote-row button {
+  border-color: rgb(20 28 44 / 26%);
+  background: rgb(240 245 252 / 86%);
+  color: #141c2c;
+}
+
+:root[data-color-scheme="light"] .mobile-showcase-remote .mobile-remote-row button.is-primary {
+  border-color: #151e30;
+  background: #151e30;
+  color: #f5f9ff;
+}
+
 .mobile-relay-banner {
   padding: 10px 12px;
   border: 1px solid rgb(245 158 11 / 55%);

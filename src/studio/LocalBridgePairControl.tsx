@@ -93,6 +93,7 @@ export function LocalBridgePairControl() {
       <NativeDialog
         open={open}
         title={zh ? '本地桥接配对（Wi-Fi 扫码 / USB）' : 'Pair Local Phone (Wi-Fi QR or USB)'}
+        className="local-bridge-dialog"
         onClose={() => setOpen(false)}
       >
         {loading && <p>{zh ? '正在查询本地桥接配对地址…' : 'Querying local bridge pairing endpoints…'}</p>}
@@ -114,7 +115,7 @@ export function LocalBridgePairControl() {
                   value={String(selectedIndex)}
                   options={payload.endpoints.map((ep, idx) => ({
                     value: String(idx),
-                    label: `${ep.name} · ${ep.url}`,
+                    label: `${ep.name} · ${ep.url.replace(/^wss?:\/\//, '').replace(/\/$/, '')}`,
                   }))}
                   onChange={(value) => setSelectedIndex(Number(value))}
                 />
@@ -128,9 +129,10 @@ export function LocalBridgePairControl() {
               />
               <code>{selectedEndpoint.url}</code>
             </div>
-            <p className="source-description">
-              {zh ? 'Android USB 有线连接：' : 'Android USB: '}<code>{adbCommand}</code>
-            </p>
+            <div className="experience-guide-cmd local-bridge-cmd">
+              <span>{zh ? 'Android USB 有线连接：' : 'Android USB command:'}</span>
+              <code>{adbCommand}</code>
+            </div>
           </>
         ) : (
           !loading &&
@@ -159,7 +161,7 @@ export function LocalBridgePairControl() {
           <button type="button" onClick={() => void loadPairing()}>
             {zh ? '刷新' : 'Refresh'}
           </button>
-          <button type="button" autoFocus onClick={() => setOpen(false)}>
+          <button type="button" className="pair-dialog-done" autoFocus onClick={() => setOpen(false)}>
             {t.done}
           </button>
         </div>
