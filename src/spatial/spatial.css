@@ -43,15 +43,42 @@
 
 .studio-mode-nav.is-landing-nav {
   align-items: center;
-  padding: 13px 28px;
-  background: rgb(18 25 38 / 70%);
-  border-bottom: 1px solid rgb(255 255 255 / 16%);
-  backdrop-filter: blur(22px) saturate(145%);
+  padding: 18px 28px;
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  backdrop-filter: none;
+  pointer-events: none;
+  transition:
+    padding 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    backdrop-filter 180ms ease;
+}
+
+.studio-mode-nav.is-landing-nav .studio-hud-left,
+.studio-mode-nav.is-landing-nav .studio-hud-right {
   pointer-events: auto;
 }
 
-:root[data-color-scheme="dark"] .studio-mode-nav.is-landing-nav {
-  background: rgb(10 14 22 / 80%);
+.studio-mode-nav.is-landing-nav:not(.is-scrolled) .studio-brand {
+  color: #111827;
+  filter: none;
+}
+
+:root[data-color-scheme="dark"] .studio-mode-nav.is-landing-nav:not(.is-scrolled) .studio-brand {
+  color: #ffffff;
+  filter: drop-shadow(var(--hud-glow));
+}
+
+.studio-mode-nav.is-landing-nav.is-scrolled {
+  padding: 13px 28px;
+  background: rgb(18 25 38 / 74%);
+  border-bottom-color: rgb(255 255 255 / 16%);
+  backdrop-filter: blur(22px) saturate(145%);
+}
+
+:root[data-color-scheme="dark"] .studio-mode-nav.is-landing-nav.is-scrolled {
+  background: rgb(10 14 22 / 84%);
   border-bottom-color: rgb(206 222 245 / 14%);
 }
 

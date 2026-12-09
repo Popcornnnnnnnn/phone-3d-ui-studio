@@ -1,9 +1,75 @@
+import { useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../i18n'
 import type { StudioLaunchTarget } from '../studio/ExperienceGuideDialog'
-import { HeroShowreelStage, type ShowreelChapterId } from './HeroShowreelStage'
+import { HeroShowreelStage } from './HeroShowreelStage'
+import {
+  loadShowreelManifest,
+  loadShowreelTrack,
+  resolveShowreelAssetUrl,
+  type ShowreelChapterId,
+  type ShowreelManifest,
+  type ShowreelTrackData,
+} from './showreelManifest'
 import './landing.css'
 
 const REPO_URL = 'https://github.com/Popcornnnnnnnn/phone-3d-ui-studio'
+const SHOWREEL_CHAPTERS: readonly ShowreelChapterId[] = ['sync', 'screen', 'pose']
+const CHAPTER_DURATION_MS = 6400
+
+function isLocalhostHost(): boolean {
+  if (typeof window === 'undefined') return false
+  const host = window.location.hostname
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1'
+}
+
+function ChapterSchematic({ id }: { id: ShowreelChapterId }) {
+  const { t } = useI18n()
+  if (id === 'sync') {
+    return (
+      <div className="landing-schematic is-sync" aria-hidden="true">
+        <div className="landing-schematic-node">
+          <span className="landing-schematic-phone" />
+          <small>GYRO 60 HZ</small>
+        </div>
+        <div className="landing-schematic-beam">
+          <span className="landing-schematic-pulse" />
+          <code>phone3d-pose · &lt; 10 ms</code>
+        </div>
+        <div className="landing-schematic-node">
+          <span className="landing-schematic-cube" />
+          <small>WEBGL RIG</small>
+        </div>
+        <span className="landing-schematic-caption">{t.landingChapterMediaPending}</span>
+      </div>
+    )
+  }
+  if (id === 'screen') {
+    return (
+      <div className="landing-schematic is-screen" aria-hidden="true">
+        <div className="landing-schematic-layers">
+          <span>FIGMA · MP4 · H.264</span>
+          <div className="landing-schematic-glass">
+            <i />
+            <i />
+            <i />
+          </div>
+        </div>
+        <span className="landing-schematic-caption">{t.landingChapterMediaPending}</span>
+      </div>
+    )
+  }
+  return (
+    <div className="landing-schematic is-pose" aria-hidden="true">
+      <div className="landing-schematic-axes">
+        <span className="axis-x" />
+        <span className="axis-y" />
+        <span className="axis-z" />
+        <div className="landing-schematic-tilt" />
+      </div>
+      <span className="landing-schematic-caption">{t.landingChapterMediaPending}</span>
+    </div>
+  )
+}
 
 export function LandingView({
   isMobile = false,
@@ -11,6 +77,7 @@ export function LandingView({
   onPairPhone,
   onOpenExploreGuide,
   onOpenProLab,
+  onOpenRecorder,
 }: {
   isMobile?: boolean
   onEnterStudio: (options?: {
@@ -24,27 +91,112 @@ export function LandingView({
   onPairPhone: () => void
   onOpenExploreGuide: () => void
   onOpenProLab: () => void
+  onOpenRecorder: (chapter: ShowreelChapterId) => void
 }) {
   const { t } = useI18n()
+  const [chapter, setChapter] = useState<ShowreelChapterId>('sync')
+  const [playing, setPlaying] = useState(() => {
+    if (typeof window === 'undefined') return true
+    return !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+  })
+  const [isInteracting, setIsInteracting] = useState(false)
+  const [manifest, setManifest] = useState<ShowreelManifest>({ version: 1, chapters: {} })
+  const [trackCache, setTrackCache] = useState<Partial<Record<ShowreelChapterId, ShowreelTrackData | null>>>({})
+  const showRecorderEntry = useMemo(() => isLocalhostHost(), [])
 
-  const handleTryChapter = (chapter: ShowreelChapterId) => {
-    if (chapter === 'sync') {
+  useEffect(() => {
+    let active = true
+    void loadShowreelManifest().then((loaded) => {
+      if (!active) return
+      setManifest(loaded)
+      for (const id of SHOWREEL_CHAPTERS) {
+        const asset = loaded.chapters[id]
+        if (asset?.trackUrl) {
+          void loadShowreelTrack(asset.trackUrl).then((track) => {
+            if (!active || !track) return
+            setTrackCache((prev) => ({ ...prev, [id]: track }))
+          })
+        }
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!playing || isInteracting) return
+    const timer = window.setTimeout(() => {
+      setChapter((prev) => {
+        const idx = SHOWREEL_CHAPTERS.indexOf(prev)
+        return SHOWREEL_CHAPTERS[(idx + 1) % SHOWREEL_CHAPTERS.length]
+      })
+    }, CHAPTER_DURATION_MS)
+    return () => window.clearTimeout(timer)
+  }, [chapter, isInteracting, playing])
+
+  const chapterMeta = useMemo(
+    () => ({
+      sync: {
+        tab: t.landingChap1Tab,
+        badge: t.landingChap1Badge,
+        kicker: t.landingCap1Kicker,
+        title: t.landingChap1Title,
+        body: t.landingChap1Body,
+        cta: t.landingShowcaseCtaSync,
+      },
+      screen: {
+        tab: t.landingChap2Tab,
+        badge: t.landingChap2Badge,
+        kicker: t.landingCap2Kicker,
+        title: t.landingChap2Title,
+        body: t.landingChap2Body,
+        cta: t.landingShowcaseCtaScreen,
+      },
+      pose: {
+        tab: t.landingChap3Tab,
+        badge: t.landingChap3Badge,
+        kicker: t.landingCap3Kicker,
+        title: t.landingChap3Title,
+        body: t.landingChap3Body,
+        cta: t.landingShowcaseCtaPose,
+      },
+    }),
+    [t],
+  )
+
+  const handleTryChapter = (target: ShowreelChapterId) => {
+    if (target === 'sync') {
       if (isMobile) {
         onPairPhone()
       } else {
         onEnterStudio({ source: 'demo', view: 'hero', showGrid: false, showAxes: false, openPair: true })
       }
-    } else if (chapter === 'screen') {
+    } else if (target === 'screen') {
       onEnterStudio({ source: 'demo', view: 'hero', showGrid: false, showAxes: false, openInspector: true })
     } else {
       onEnterStudio({ source: 'demo', view: 'hero', showGrid: true, showAxes: true, openInspector: false })
     }
   }
 
+  const activeMeta = chapterMeta[chapter]
+  const reelRunning = playing && !isInteracting
+
   return (
     <main className="landing-page" aria-label="Phone 3D UI Studio overview">
+      {/* Band 1: Full-Bleed 100dvh Architectural Hero Stage */}
       <section className="landing-hero">
-        <div className="landing-hero-inner">
+        <HeroShowreelStage
+          chapter={chapter}
+          playing={playing}
+          manifest={manifest}
+          trackCache={trackCache}
+          onInteractingChange={setIsInteracting}
+        />
+
+        <div className="landing-hero-scrim" aria-hidden="true" />
+
+        <div className="landing-hero-overlay">
           <div className="landing-hero-copy">
             <span className="landing-eyebrow">{t.landingHeroKicker}</span>
             <h1 className="landing-hero-title">{t.landingHeroTitle}</h1>
@@ -67,55 +219,130 @@ export function LandingView({
               </button>
             </div>
 
-            <dl className="landing-hero-stats" aria-label="Performance telemetry highlights">
-              <div>
-                <dt>{t.landingStat1Value}</dt>
-                <dd>{t.landingStat1Label}</dd>
-              </div>
-              <div>
-                <dt>{t.landingStat2Value}</dt>
-                <dd>{t.landingStat2Label}</dd>
-              </div>
-              <div>
-                <dt>{t.landingStat3Value}</dt>
-                <dd>{t.landingStat3Label}</dd>
-              </div>
-            </dl>
+            <p className="landing-hero-spec">{t.landingSpecLine}</p>
           </div>
+        </div>
 
-          <div className="landing-hero-stage">
-            <HeroShowreelStage onTryInStudio={handleTryChapter} />
+        {/* Bottom Architectural Hairline Chapter Scrubber */}
+        <div className="landing-hero-scrubber">
+          <div className="landing-hero-scrubber-inner">
+            <div className="landing-scrubber-tabs" role="tablist" aria-label="Showreel chapters">
+              {SHOWREEL_CHAPTERS.map((id) => {
+                const selected = id === chapter
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    className={'landing-scrubber-tab' + (selected ? ' is-active' : '')}
+                    onClick={() => setChapter(id)}
+                  >
+                    <i
+                      className={
+                        'landing-scrubber-line' +
+                        (selected && reelRunning ? ' is-running' : selected ? ' is-paused' : '')
+                      }
+                      key={selected ? `${id}-${reelRunning}` : id}
+                      aria-hidden="true"
+                    />
+                    <span>{chapterMeta[id].tab}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="landing-scrubber-bar">
+              <p className="landing-scrubber-summary">
+                <strong>{activeMeta.title}</strong>
+                <span>{activeMeta.body}</span>
+              </p>
+              <div className="landing-scrubber-controls">
+                <button
+                  type="button"
+                  className="landing-scrubber-link"
+                  onClick={() => handleTryChapter(chapter)}
+                >
+                  {t.landingScrubberTry}
+                </button>
+                <button
+                  type="button"
+                  className="landing-scrubber-play-btn"
+                  aria-pressed={!playing}
+                  onClick={() => setPlaying((v) => !v)}
+                >
+                  {playing ? t.landingReelPause : t.landingReelPlay}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="landing-section" aria-labelledby="landing-cap-heading">
+      {/* Band 2: Three Dedicated Editorial Chapters (Real-World + 3D Video Showcase) */}
+      <section className="landing-section landing-showcase-section" aria-labelledby="landing-cap-heading">
         <div className="landing-section-inner">
           <header className="landing-section-head">
             <span className="landing-eyebrow">{t.landingCapSectionKicker}</span>
             <h2 id="landing-cap-heading">{t.landingCapSectionTitle}</h2>
           </header>
 
-          <div className="landing-cap-grid">
-            <article className="landing-arch-card">
-              <span className="landing-card-index">{t.landingCap1Kicker}</span>
-              <h3>{t.landingCap1Title}</h3>
-              <p>{t.landingCap1Body}</p>
-            </article>
-            <article className="landing-arch-card">
-              <span className="landing-card-index">{t.landingCap2Kicker}</span>
-              <h3>{t.landingCap2Title}</h3>
-              <p>{t.landingCap2Body}</p>
-            </article>
-            <article className="landing-arch-card">
-              <span className="landing-card-index">{t.landingCap3Kicker}</span>
-              <h3>{t.landingCap3Title}</h3>
-              <p>{t.landingCap3Body}</p>
-            </article>
+          <div className="landing-showcase-list">
+            {SHOWREEL_CHAPTERS.map((id, index) => {
+              const meta = chapterMeta[id]
+              const asset = manifest.chapters[id]
+              return (
+                <article
+                  key={id}
+                  className={'landing-showcase-row' + (index % 2 === 1 ? ' is-reversed' : '')}
+                >
+                  <div className="landing-showcase-copy">
+                    <span className="landing-card-index">{meta.kicker}</span>
+                    <h3>{meta.title}</h3>
+                    <p>{meta.body}</p>
+                    <div className="landing-tier-actions">
+                      <button
+                        type="button"
+                        className="landing-tier-btn is-primary"
+                        onClick={() => handleTryChapter(id)}
+                      >
+                        {meta.cta}
+                      </button>
+                      {showRecorderEntry && (
+                        <button
+                          type="button"
+                          className="landing-tier-btn"
+                          onClick={() => onOpenRecorder(id)}
+                        >
+                          {t.landingRecordCta}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="landing-showcase-media">
+                    {asset?.videoUrl ? (
+                      <video
+                        className={'landing-showcase-video' + (asset.mirrorVideo ? ' is-mirrored' : '')}
+                        src={resolveShowreelAssetUrl(asset.videoUrl)}
+                        poster={asset.posterUrl ? resolveShowreelAssetUrl(asset.posterUrl) : undefined}
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                      />
+                    ) : (
+                      <ChapterSchematic id={id} />
+                    )}
+                  </div>
+                </article>
+              )
+            })}
           </div>
         </div>
       </section>
 
+      {/* Band 3: 4-Tier Progressive Experience Path */}
       <section className="landing-section landing-section-tiers" aria-labelledby="landing-guide-heading">
         <div className="landing-section-inner">
           <header className="landing-section-head">
@@ -183,6 +410,7 @@ export function LandingView({
         </div>
       </section>
 
+      {/* Band 4: Architectural Footer */}
       <footer className="landing-footer">
         <div className="landing-footer-inner">
           <div className="landing-footer-brand">

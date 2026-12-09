@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppearance, type Appearance } from './appearance'
 import { formatDemoScreenLabel, formatPresetName, useI18n } from './i18n'
 import { WorkspaceConnection, WorkspaceInspector, WorkspaceStatus } from './workspace/WorkspaceUI'
@@ -38,6 +38,9 @@ import { useLocalVideoSource } from './studio/useLocalVideoSource'
 import { StudioIntroVeil } from './studio/StudioIntroVeil'
 import { ExperienceGuideDialog, type StudioLaunchTarget } from './studio/ExperienceGuideDialog'
 import { LandingView } from './landing/LandingView'
+import type { ShowreelChapterId } from './landing/showreelManifest'
+
+const ShowreelRecorderView = lazy(() => import('./landing/ShowreelRecorderView'))
 
 type ScreenSourceMode = 'demo' | 'local' | 'capture' | 'embed' | 'live'
 type WebWorkspaceTab = 'landing' | 'showcase' | 'local'
@@ -157,9 +160,18 @@ export function App() {
     return 'landing'
   })
 
-  const showMobileController = !desktop && mobileControllerOpen
+  const [recorderOpen, setRecorderOpen] = useState(
+    () => !desktop && initialParams.get('recorder') === 'showreel',
+  )
+  const [recorderChapter, setRecorderChapter] = useState<ShowreelChapterId>(() => {
+    const ch = initialParams.get('chapter')
+    return ch === 'screen' || ch === 'pose' ? ch : 'sync'
+  })
+  const [landingScrolled, setLandingScrolled] = useState(false)
+
+  const showMobileController = !desktop && !recorderOpen && mobileControllerOpen
   const [roomActivated, setRoomActivated] = useState(() => webTab === 'showcase')
-  const sharedRoom = useSharedRoom(!desktop && !showMobileController && roomActivated)
+  const sharedRoom = useSharedRoom(!desktop && !recorderOpen && !showMobileController && roomActivated)
 
   const activeWorkspace = mode === 'mirroring' ? 'mirroring' : experience
   const [visited, setVisited] = useState(() => new Set([activeWorkspace]))
@@ -270,6 +282,42 @@ export function App() {
     }
   }, [])
 
+  const openRecorder = useCallback((chapter: ShowreelChapterId = 'sync') => {
+    setRecorderChapter(chapter)
+    setRecorderOpen(true)
+    const url = new URL(location.href)
+    url.searchParams.set('recorder', 'showreel')
+    url.searchParams.set('chapter', chapter)
+    history.replaceState(null, '', url)
+  }, [])
+
+  const closeRecorder = useCallback(() => {
+    setRecorderOpen(false)
+    const url = new URL(location.href)
+    url.searchParams.delete('recorder')
+    url.searchParams.delete('chapter')
+    history.replaceState(null, '', url)
+  }, [])
+
+  useEffect(() => {
+    if (desktop || recorderOpen || showMobileController || webTab !== 'landing') return
+    const onScroll = () => setLandingScrolled(window.scrollY > 48)
+    const raf = window.requestAnimationFrame(onScroll)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [desktop, recorderOpen, showMobileController, webTab])
+
+  if (!desktop && recorderOpen) {
+    return (
+      <Suspense fallback={<div style={{ minHeight: '100dvh', background: 'var(--app-background)' }} />}>
+        <ShowreelRecorderView initialChapter={recorderChapter} onExitRecorder={closeRecorder} />
+      </Suspense>
+    )
+  }
+
   if (showMobileController) {
     return (
       <MobilePlayView
@@ -312,7 +360,10 @@ export function App() {
     <div className={'studio-app' + (isLanding ? ' is-landing' : '')}>
       <StudioIntroVeil />
       <nav
-        className={'studio-mode-nav' + (isLanding ? ' is-landing-nav' : '')}
+        className={
+          'studio-mode-nav' +
+          (isLanding ? ' is-landing-nav' + (landingScrolled ? ' is-scrolled' : '') : '')
+        }
         aria-label="Studio mode"
       >
         <div className="studio-hud-left">
@@ -459,6 +510,7 @@ export function App() {
           }}
           onOpenExploreGuide={() => setExploreGuideOpen(true)}
           onOpenProLab={() => selectWebTab('local')}
+          onOpenRecorder={openRecorder}
         />
       ) : webTab === 'showcase' ? (
         <MirroringApp
