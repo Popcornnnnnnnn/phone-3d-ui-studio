@@ -9,15 +9,15 @@ Checks `formal/WebPlayRoomProtocol.tla` covering the WebPlay room relay and clie
 
 ## Coverage & Sync Record
 
-- `sync_commit`: `718d18d`
+- `sync_commit`: `3ef0238`
 - **Covered files & symbols:**
   - `worker/src/index.ts`: `RELAYED_TYPES` (`peer-ping`/`peer-pong`), `RoomRelay.fetch`, `RoomRelay.webSocketMessage`, `RoomRelay.webSocketClose`, `RoomRelay.webSocketError`, `RoomRelay.handleSocketClose`, `RoomRelay.getActiveSockets`
-  - `src/webplay/roomConnection.ts`: `RoomConnection.openSocket`, `RoomConnection.handleRawPayload` (`peer-ping`/`peer-pong` RTT gating), `RoomConnection.startPeerAsOfferer`, `RoomConnection.acceptOffer` (retry `paired-p2p` -> `paired-relay` downgrade), `RoomConnection.retryP2P`, `RoomConnection.scheduleAutoP2PRetry`, ICE stall/disconnect fallback handlers, `RoomConnection.teardownPeer`
+  - `src/webplay/roomConnection.ts`: `RoomConnection.openSocket`, `RoomConnection.handleRawPayload` (`peer-ping`/`peer-pong` and `pong` transport/status RTT gating, `rtc-offer` paired-state guard), `RoomConnection.startPeerAsOfferer`, `RoomConnection.acceptOffer` (retry `paired-p2p` -> `paired-relay` downgrade), `RoomConnection.retryP2P`, `RoomConnection.scheduleAutoP2PRetry`, ICE stall/disconnect fallback handlers, `RoomConnection.teardownPeer`
   - `scripts/webplay-room-relay.mjs`: `RELAYED_TYPES`, `createWebPlayRoomRelay` (`handleUpgrade`, `releaseSocket`)
   - `shared/webPlayProtocol.mjs`: `ROOM_REPLACED_CLOSE_CODE`, `parseWebPlayMessage` (`peer-ping`/`peer-pong`)
 - **Check for code drift since last sync:**
   ```sh
-  git diff 718d18d..HEAD -- \
+  git diff 3ef0238..HEAD -- \
     worker/src/index.ts \
     src/webplay/roomConnection.ts \
     scripts/webplay-room-relay.mjs \
@@ -42,14 +42,14 @@ If any covered file changed after `sync_commit`, follow the installed `maintain-
 - **Bounds:** Single room (`1` phone + `2` desktop generations: initial `d1` paired over P2P, takeover by `d2`, asynchronous FIFO WebSocket delivery of `peer-joined` and `peer-left` to `phone`, interleaved with `d1`'s delayed server close, `d1`'s late message, `d1`'s `4001` client close, `d2`'s async offer/P2P upgrade, 1 bounded relayed `peer-ping`/`peer-pong` RTT probe racing with P2P upgrade, 1 bounded ICE stall/disconnect fallback + manual `retryP2P()` cycle with `PhoneAcceptsRetryOffer` / `PhoneIceFallbackToRelay`, and `d2`'s error+close or clean disconnect).
 - **Out of scope:** Multi-room isolation, sub-millisecond direct-P2P writes during the client's pre-`peer-joined` propagation window, WebRTC ICE candidate buffering ordering and local ICE gating details (covered by Vitest in `src/webplay/roomConnection.test.ts`), Rapier physics state, and LAN/ARKit bridge (`scripts/live-bridge.mjs`).
 
-## Verified Status at `718d18d`
+## Verified Status at `3ef0238`
 
 - **`WebPlayRoomProtocol`:** TLC explores **769 distinct states / 2,826 states generated** (depth 13). `TypeOK`, `NoSplitBrainPeerLeft`, `NoStaleP2PRouting`, `No4001ReconnectStorm`, `NoSupersededMessageRelayed`, `NoStaleOfferSent`, `AtMostOnePeerLeft`, `NoStaleRelayRttInP2P`, and `NoDeadlock` all **hold** (`exit 0`).
 - **Mutation proofs:**
   - Mutation D: omitting `phoneStatus' = "paired-relay"` in `PhoneAcceptsRetryOffer` (the exact phantom `paired-p2p` bug fixed in `RoomConnection.acceptOffer`) fails `NoStaleP2PRouting` in 7 steps (`exit 1`).
   - Mutation E: removing the `status === "paired-relay"` guard in `RelayPeerPongHandled` fails `NoStaleRelayRttInP2P` in 6 steps (`exit 1`).
   - Prior mutations A–C (`RelayClosesSupersededD1` emitting `peer-left`, skipping `phoneDcTarget'` / `phonePoseDcTarget'` reset in `PhoneReceivesPeerJoined`) remain covered by unchanged invariants.
-- **Vitest regression coverage:** `worker/src/index.test.ts`, `src/webplay/roomConnection.test.ts` (including retry `rtc-offer` downgrade to `paired-relay`, `peer-ping`/`peer-pong` RTT gating, ICE stall/disconnect recovery, and local/incoming ICE gating), and `scripts/webplay-room-relay.test.mjs`.
+- **Vitest regression coverage:** `worker/src/index.test.ts`, `src/webplay/roomConnection.test.ts` (including retry `rtc-offer` downgrade to `paired-relay`, stray `rtc-offer` / stale `pong` suppression while `waiting-peer`, `peer-ping`/`peer-pong` RTT gating, ICE stall/disconnect recovery, and local/incoming ICE gating), and `scripts/webplay-room-relay.test.mjs`.
 
 Treat any failure in these invariants or `NoDeadlock` as a blocker before merging or deploying the Worker.
 
