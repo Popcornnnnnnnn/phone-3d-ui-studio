@@ -684,15 +684,22 @@
 }
 
 .landing-schematic.is-sync {
-  flex-direction: row;
+  flex-direction: column;
   justify-content: center;
-  gap: 22px;
+  gap: 14px;
+}
+
+.landing-schematic-stage-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
 }
 
 .landing-schematic-node {
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .landing-schematic-node small {
@@ -701,34 +708,77 @@
   color: rgb(220 232 250 / 72%);
 }
 
-.landing-schematic-phone,
-.landing-schematic-cube {
-  width: 46px;
-  height: 82px;
-  border-radius: 7px;
-  border: 1.5px solid #9ecbff;
-  background: rgb(125 211 252 / 10%);
-  box-shadow: 0 0 24px rgb(125 211 252 / 18%);
-  transform: rotate(-10deg);
+@keyframes sync-dual-couple {
+  0%, 10% {
+    transform: perspective(600px) rotateY(-8deg) rotateZ(0deg);
+  }
+  26%, 38% {
+    transform: perspective(600px) rotateY(-12deg) rotateZ(-24deg);
+  }
+  56%, 68% {
+    transform: perspective(600px) rotateY(14deg) rotateZ(20deg);
+  }
+  84%, 100% {
+    transform: perspective(600px) rotateY(-8deg) rotateZ(0deg);
+  }
 }
 
-.landing-schematic-cube {
+@keyframes sync-beam-sweep {
+  0% {
+    background-position: -140% 0;
+  }
+  100% {
+    background-position: 240% 0;
+  }
+}
+
+.landing-schematic-phone,
+.landing-schematic-rig {
+  width: 68px;
+  height: 132px;
+  border-radius: 13px;
+  border: 1.5px solid #9ecbff;
+  background: linear-gradient(155deg, rgb(56 189 248 / 16%), rgb(10 18 32 / 72%));
+  box-shadow: 0 12px 28px rgb(0 0 0 / 36%), 0 0 24px rgb(125 211 252 / 14%);
+  animation: sync-dual-couple 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.landing-schematic-phone {
   border-style: dashed;
-  transform: rotate(10deg);
+  background: rgb(56 189 248 / 7%);
+}
+
+.landing-schematic-rig {
+  display: grid;
+  place-items: center;
+  border-color: rgb(226 238 255 / 72%);
+  background: linear-gradient(155deg, #1b2840, #0a101d);
+}
+
+.landing-schematic-rig-dial {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid rgb(56 189 248 / 75%);
+  box-shadow: 0 -10px 0 -8px #fbbf24 inset;
 }
 
 .landing-schematic-beam {
   display: grid;
   justify-items: center;
   gap: 8px;
-  min-width: 150px;
+  min-width: 158px;
 }
 
 .landing-schematic-pulse {
   display: block;
   width: 100%;
   height: 2px;
-  background: linear-gradient(90deg, transparent, #7dd3fc, transparent);
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgb(125 211 252 / 14%) 0%, #38bdf8 50%, rgb(125 211 252 / 14%) 100%);
+  background-size: 60% 100%;
+  background-repeat: no-repeat;
+  animation: sync-beam-sweep 1.6s linear infinite;
 }
 
 .landing-schematic-beam code {
@@ -763,48 +813,107 @@
   transform: skewY(-6deg);
 }
 
-.landing-schematic-axes {
+.landing-pose-hud {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(125 211 252 / 26%);
+  background: rgb(11 17 28 / 76%);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.landing-pose-hud code {
+  color: #7dd3fc;
+}
+
+.landing-pose-stage {
   position: relative;
-  width: 120px;
-  height: 120px;
+  width: 280px;
+  height: 210px;
   display: grid;
   place-items: center;
+  perspective: 820px;
+  transform-style: preserve-3d;
 }
 
-.landing-schematic-axes .axis-x,
-.landing-schematic-axes .axis-y,
-.landing-schematic-axes .axis-z {
+.landing-pose-floor {
   position: absolute;
-  border-radius: 1px;
+  width: 260px;
+  height: 180px;
+  bottom: -14px;
+  border-radius: 12px;
+  border: 1px solid rgb(125 211 252 / 24%);
+  background:
+    linear-gradient(to right, rgb(125 211 252 / 14%) 1px, transparent 1px) 0 0 / 26px 26px,
+    linear-gradient(to bottom, rgb(125 211 252 / 14%) 1px, transparent 1px) 0 0 / 26px 26px;
+  transform: rotateX(68deg);
 }
 
-.landing-schematic-axes .axis-x {
-  width: 104px;
-  height: 2px;
-  background: #f87171;
-  transform: rotate(-18deg);
+.landing-pose-gate {
+  position: absolute;
+  width: 146px;
+  height: 146px;
+  border-radius: 50%;
+  border: 1.5px dashed rgb(125 211 252 / 46%);
+  transform: translate3d(0, -6px, 0);
 }
 
-.landing-schematic-axes .axis-y {
-  width: 2px;
-  height: 104px;
-  background: #4ade80;
+@keyframes pose-airborne-sweep {
+  0%, 100% {
+    transform: translate3d(-24px, 4px, -78px) rotateY(14deg) rotateZ(4deg);
+  }
+  42%, 52% {
+    transform: translate3d(20px, -12px, 92px) rotateY(-18deg) rotateZ(-4deg);
+  }
 }
 
-.landing-schematic-axes .axis-z {
-  width: 96px;
-  height: 2px;
-  background: #60a5fa;
-  transform: rotate(28deg);
+@keyframes pose-shadow-glide {
+  0%, 100% {
+    transform: translate3d(-24px, 64px, -78px) rotateX(72deg);
+    opacity: 0.56;
+  }
+  42%, 52% {
+    transform: translate3d(20px, 64px, 92px) rotateX(72deg);
+    opacity: 0.28;
+  }
 }
 
-.landing-schematic-tilt {
-  width: 44px;
-  height: 76px;
-  border-radius: 6px;
-  border: 1.5px solid #e2ecff;
-  background: rgb(255 255 255 / 12%);
-  transform: rotate(-14deg);
+.landing-pose-shadow {
+  position: absolute;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(0 0 0 / 72%), rgb(56 189 248 / 22%) 55%, transparent 72%);
+  animation: pose-shadow-glide 5.2s cubic-bezier(0.25, 0.85, 0.35, 1) infinite;
+}
+
+.landing-pose-unit {
+  position: relative;
+  width: 72px;
+  height: 146px;
+  padding: 4px;
+  border-radius: 15px;
+  border: 1.5px solid rgb(226 238 255 / 75%);
+  background: linear-gradient(155deg, #27344a, #0e1421);
+  box-shadow: 0 18px 38px rgb(0 0 0 / 54%);
+  animation: pose-airborne-sweep 5.2s cubic-bezier(0.25, 0.85, 0.35, 1) infinite;
+}
+
+.landing-pose-unit-screen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 11px;
+  border: 1px solid rgb(56 189 248 / 28%);
+  background:
+    radial-gradient(circle at 50% 42%, rgb(56 189 248 / 32%), transparent 56%),
+    #070c16;
 }
 
 .landing-schematic-caption {
@@ -1108,7 +1217,46 @@
     padding: 16px;
   }
 
+  .landing-schematic-stage-row {
+    gap: 12px;
+  }
+
+  .landing-schematic-phone,
+  .landing-schematic-rig {
+    width: 52px;
+    height: 102px;
+  }
+
   .landing-schematic-beam {
     min-width: 100px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-scrubber-line.is-running {
+    animation: none;
+    transform: scaleX(1);
+  }
+
+  .landing-schematic-phone,
+  .landing-schematic-rig,
+  .landing-schematic-pulse,
+  .landing-pose-unit,
+  .landing-pose-shadow {
+    animation: none;
+  }
+
+  .landing-schematic-phone,
+  .landing-schematic-rig {
+    transform: perspective(600px) rotateY(-10deg) rotateZ(-20deg);
+  }
+
+  .landing-pose-unit {
+    transform: translate3d(16px, -10px, 72px) rotateY(-16deg) rotateZ(-4deg);
+  }
+
+  .landing-pose-shadow {
+    transform: translate3d(16px, 64px, 72px) rotateX(72deg);
+    opacity: 0.34;
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import type { StudioLaunchTarget } from '../studio/ExperienceGuideDialog'
 import { HeroShowreelStage } from './HeroShowreelStage'
@@ -22,24 +22,110 @@ function isLocalhostHost(): boolean {
   return host === 'localhost' || host === '127.0.0.1' || host === '::1'
 }
 
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  })
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const onChange = (ev: MediaQueryListEvent) => setReduced(ev.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  return reduced
+}
+
+function ViewportGatedVideo({
+  className,
+  src,
+  poster,
+  reducedMotion,
+}: {
+  className: string
+  src: string
+  poster?: string
+  reducedMotion: boolean
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    if (reducedMotion) {
+      video.pause()
+      return
+    }
+    let inViewport = false
+    const syncPlayback = () => {
+      if (inViewport && document.visibilityState === 'visible') {
+        void video.play().catch(() => {})
+      } else {
+        video.pause()
+      }
+    }
+    const observer =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              inViewport = Boolean(entries[0]?.isIntersecting)
+              syncPlayback()
+            },
+            { threshold: 0.2 },
+          )
+        : null
+    if (observer) {
+      observer.observe(video)
+    } else {
+      inViewport = true
+      syncPlayback()
+    }
+    document.addEventListener('visibilitychange', syncPlayback)
+    return () => {
+      observer?.disconnect()
+      document.removeEventListener('visibilitychange', syncPlayback)
+      video.pause()
+    }
+  }, [reducedMotion, src])
+
+  return (
+    <video
+      ref={videoRef}
+      className={className}
+      src={src}
+      poster={poster}
+      preload="metadata"
+      muted
+      loop
+      playsInline
+    />
+  )
+}
+
 function ChapterSchematic({ id }: { id: ShowreelChapterId }) {
-  const { t } = useI18n()
   if (id === 'sync') {
     return (
       <div className="landing-schematic is-sync" aria-hidden="true">
-        <div className="landing-schematic-node">
-          <span className="landing-schematic-phone" />
-          <small>GYRO 60 HZ</small>
+        <div className="landing-schematic-stage-row">
+          <div className="landing-schematic-node">
+            <span className="landing-schematic-phone" />
+            <small>HANDHELD · 60 HZ</small>
+          </div>
+          <div className="landing-schematic-beam">
+            <span className="landing-schematic-pulse" />
+            <code>WebRTC P2P · &lt; 10 ms</code>
+          </div>
+          <div className="landing-schematic-node">
+            <div className="landing-schematic-rig">
+              <span className="landing-schematic-rig-dial" />
+            </div>
+            <small>3D RIG TWIN</small>
+          </div>
         </div>
-        <div className="landing-schematic-beam">
-          <span className="landing-schematic-pulse" />
-          <code>phone3d-pose · &lt; 10 ms</code>
-        </div>
-        <div className="landing-schematic-node">
-          <span className="landing-schematic-cube" />
-          <small>WEBGL RIG</small>
-        </div>
-        <span className="landing-schematic-caption">{t.landingChapterMediaPending}</span>
+        <span className="landing-schematic-caption">QUATERNION LOCKSTEP · DIRECT ROLL &amp; YAW COUPLING</span>
       </div>
     )
   }
@@ -47,26 +133,32 @@ function ChapterSchematic({ id }: { id: ShowreelChapterId }) {
     return (
       <div className="landing-schematic is-screen" aria-hidden="true">
         <div className="landing-schematic-layers">
-          <span>FIGMA · MP4 · H.264</span>
+          <span>FIGMA · MP4 · 60 FPS H.264</span>
           <div className="landing-schematic-glass">
             <i />
             <i />
             <i />
           </div>
         </div>
-        <span className="landing-schematic-caption">{t.landingChapterMediaPending}</span>
+        <span className="landing-schematic-caption">TRUE GLASS PROJECTION · NATIVE SWIPE INERTIA</span>
       </div>
     )
   }
   return (
     <div className="landing-schematic is-pose" aria-hidden="true">
-      <div className="landing-schematic-axes">
-        <span className="axis-x" />
-        <span className="axis-y" />
-        <span className="axis-z" />
-        <div className="landing-schematic-tilt" />
+      <div className="landing-pose-hud">
+        <span>6DOF STAGE</span>
+        <code>ΔZ ±1.35m</code>
       </div>
-      <span className="landing-schematic-caption">{t.landingChapterMediaPending}</span>
+      <div className="landing-pose-stage">
+        <div className="landing-pose-floor" />
+        <div className="landing-pose-gate" />
+        <div className="landing-pose-shadow" />
+        <div className="landing-pose-unit">
+          <span className="landing-pose-unit-screen" />
+        </div>
+      </div>
+      <span className="landing-schematic-caption">ARKIT 6DOF · Z-AXIS DEPTH TRANSLATION</span>
     </div>
   )
 }
@@ -94,12 +186,20 @@ export function LandingView({
   onOpenRecorder: (chapter: ShowreelChapterId) => void
 }) {
   const { t } = useI18n()
+  const reducedMotion = usePrefersReducedMotion()
   const [chapter, setChapter] = useState<ShowreelChapterId>('sync')
-  const [playing, setPlaying] = useState(() => {
-    if (typeof window === 'undefined') return true
-    return !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
-  })
+  const [playing, setPlaying] = useState(() => !reducedMotion)
   const [isInteracting, setIsInteracting] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const onChange = (ev: MediaQueryListEvent) => {
+      if (ev.matches) setPlaying(false)
+    }
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
   const [manifest, setManifest] = useState<ShowreelManifest>({ version: 1, chapters: {} })
   const [trackCache, setTrackCache] = useState<Partial<Record<ShowreelChapterId, ShowreelTrackData | null>>>({})
   const showRecorderEntry = useMemo(() => isLocalhostHost(), [])
@@ -322,27 +422,21 @@ export function LandingView({
 
                   <div className="landing-showcase-media">
                     {asset?.videoUrl ? (
-                      <video
+                      <ViewportGatedVideo
                         className={'landing-showcase-video' + (asset.mirrorVideo ? ' is-mirrored' : '')}
                         src={resolveShowreelAssetUrl(asset.videoUrl)}
                         poster={asset.posterUrl ? resolveShowreelAssetUrl(asset.posterUrl) : undefined}
-                        autoPlay
-                        muted
-                        loop
-                        playsInline
+                        reducedMotion={reducedMotion}
                       />
                     ) : asset?.screenVideoUrl ? (
                       <div className={`landing-showcase-phone-stage is-${id}`}>
                         <div className="landing-showcase-phone-bezel">
                           <span className="landing-showcase-phone-island" aria-hidden="true" />
-                          <video
+                          <ViewportGatedVideo
                             className={'landing-showcase-phone-video' + (asset.mirrorVideo ? ' is-mirrored' : '')}
                             src={resolveShowreelAssetUrl(asset.screenVideoUrl)}
                             poster={asset.posterUrl ? resolveShowreelAssetUrl(asset.posterUrl) : undefined}
-                            autoPlay
-                            muted
-                            loop
-                            playsInline
+                            reducedMotion={reducedMotion}
                           />
                         </div>
                       </div>
