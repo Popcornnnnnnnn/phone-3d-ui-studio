@@ -156,7 +156,7 @@ function main() {
       duration: args.duration,
       fps: args.fps,
     })
-    extractPosterJpg(outScreenMp4, outPoster, '1.1')
+    extractPosterJpg(outScreenMp4, outPoster, args['poster-at'] ?? '1.1')
     entry = {
       mode: 'screen',
       screenVideoUrl: `./showreel/${chapter}-screen.mp4`,
