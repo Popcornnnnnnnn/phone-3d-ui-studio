@@ -76,13 +76,15 @@ export function reduceDemoScreenState(
   }
 }
 
+const DESIGN_HEIGHT = 1266
+
 export class DemoScreenRenderer {
   private readonly canvas: HTMLCanvasElement
   private readonly ctx: CanvasRenderingContext2D
   readonly media: TextureScreenMedia
   private state: DemoScreenState = { ...INITIAL_DEMO_STATE }
 
-  constructor(width = 585, height = 1266) {
+  constructor(width = 585, height = DESIGN_HEIGHT) {
     this.canvas = document.createElement('canvas')
     this.canvas.width = width
     this.canvas.height = height
@@ -97,6 +99,15 @@ export class DemoScreenRenderer {
       width,
       height,
       texture,
+      fitDisplay: (aspect) => {
+        const nextHeight = Math.round(width / aspect)
+        if (nextHeight === this.canvas.height) return
+        // Release the previous GPU allocation before changing the canvas size.
+        texture.dispose()
+        this.canvas.height = nextHeight
+        this.media.height = nextHeight
+        this.draw(performance.now(), { x: 0, y: 0 })
+      },
     }
     this.draw(0, { x: 0, y: 0 })
   }
@@ -125,6 +136,8 @@ export class DemoScreenRenderer {
       this.drawNotifications(c, w, h, timeMs, tilt)
     }
 
+    c.restore()
+    c.save()
     this.drawStatusHeader(c, w)
     c.restore()
     this.media.texture.needsUpdate = true
@@ -168,9 +181,11 @@ export class DemoScreenRenderer {
     c.fillStyle = glow
     c.fillRect(0, 0, w, h)
 
+    // Distribute spare height between sections without stretching artwork or controls.
+    const extra = h - DESIGN_HEIGHT
     // Floating album card
     const cardX = 52 + tilt.x * 16
-    const cardY = 175 + tilt.y * 16
+    const cardY = 175 + extra * 0.25 + tilt.y * 16
     const cardW = w - 104
     const cardH = cardW
     c.save()
@@ -203,6 +218,7 @@ export class DemoScreenRenderer {
     }
     c.restore()
 
+    c.translate(0, extra * 0.5)
     // Track metadata
     c.textAlign = 'left'
     c.fillStyle = '#f8fafc'
@@ -240,7 +256,7 @@ export class DemoScreenRenderer {
     c.fill()
 
     // Playback glyphs
-    const cy = 1065
+    const cy = 1065 + extra * 0.25
     c.fillStyle = 'rgba(255,255,255,0.88)'
     c.font = '600 34px -apple-system, BlinkMacSystemFont, sans-serif'
     c.textAlign = 'center'
@@ -306,6 +322,7 @@ export class DemoScreenRenderer {
     c.fillStyle = 'rgba(255,255,255,0.88)'
     c.fillText(`Shanghai · ${label.split('·')[0].trim()}`, w / 2, 355)
 
+    c.translate(0, (h - DESIGN_HEIGHT) * 0.4)
     // Forecast glass card
     const cx = 42 + tilt.x * 12
     const cy = 460 + tilt.y * 12
@@ -333,6 +350,7 @@ export class DemoScreenRenderer {
       c.fillText(`${15 + idx}°`, cx + w - 114, y)
     })
 
+    c.translate(0, (h - DESIGN_HEIGHT) * 0.3)
     // Bottom pill summary
     c.fillStyle = 'rgba(255,255,255,0.12)'
     c.beginPath()
@@ -391,7 +409,7 @@ export class DemoScreenRenderer {
       { app: '3D UI Studio', title: 'Real-Time Glass Reflections', detail: 'Specular coat responds live to orientation.' },
     ]
 
-    let cursorY = 365
+    let cursorY = 365 + (h - DESIGN_HEIGHT) * 0.45
     cards.forEach((card, idx) => {
       const expanded = idx === this.state.expandedCard
       const cardH = expanded ? 215 : 132

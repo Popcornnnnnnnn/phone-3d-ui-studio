@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
 import {
   ClampToEdgeWrapping,
   LinearFilter,
@@ -7,7 +7,7 @@ import {
 } from 'three'
 import { IPHONE_17_SCENE, type ScreenOrientation } from '../model/iphone17'
 import {
-  getContainMapping,
+  screenContentScale,
   getScreenTargetAspect,
   type ScreenMedia,
 } from '../studio/screenMedia'
@@ -68,23 +68,21 @@ export function ScreenSurfaceMaterial({
 
   const texture = media?.kind === 'texture' ? media.texture : videoTexture
 
+  const targetAspect = getScreenTargetAspect(displayWidth, displayHeight, orientation)
+  useLayoutEffect(() => {
+    if (media?.kind === 'texture') media.fitDisplay?.(targetAspect)
+  }, [media, targetAspect])
+
   const uniforms = useMemo(() => {
     if (!media || !texture) return null
 
-    const targetAspect = getScreenTargetAspect(
-      displayWidth,
-      displayHeight,
-      orientation,
-    )
-    const mapping = getContainMapping(media.width, media.height, targetAspect)
-
     return {
-      contentScale: { value: mapping.contentScale },
+      contentScale: { value: screenContentScale(media, targetAspect) },
       decodeVideoTexture: { value: texture instanceof VideoTexture ? 1 : 0 },
       landscape: { value: orientation === 'landscape' ? 1 : 0 },
       screenTexture: { value: texture },
     }
-  }, [displayHeight, displayWidth, media, orientation, texture])
+  }, [media, orientation, targetAspect, texture])
 
   if (!uniforms) {
     return <meshBasicMaterial color="#0b0e14" toneMapped={false} />
