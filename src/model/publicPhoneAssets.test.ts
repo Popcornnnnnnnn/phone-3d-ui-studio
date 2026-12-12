@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createAdaptiveAndroidProfile, PHONE_PROFILES } from '../../shared/phoneGeometry.mjs'
-import { fittedPhoneDisplayMetrics } from './publicPhoneAssets'
+import { createAdaptiveAndroidProfile, millimetersToScene, PHONE_PROFILES } from '../../shared/phoneGeometry.mjs'
+import { demoDisplayMetrics, fittedPhoneDisplayMetrics } from './publicPhoneAssets'
 
 describe('fittedPhoneDisplayMetrics', () => {
   it.each(Object.values(PHONE_PROFILES))(
@@ -42,5 +42,22 @@ describe('fittedPhoneDisplayMetrics', () => {
     )
     expect(m.bezelWidth).toBeGreaterThan(m.displayWidth)
     expect(m.bezelHeight).toBeGreaterThan(m.displayHeight)
+  })
+})
+
+describe('interactive demo glass', () => {
+  it.each([
+    ...Object.values(PHONE_PROFILES),
+    createAdaptiveAndroidProfile({ screenWidth: 320, screenHeight: 720 }),
+  ])('keeps a uniform narrow rim even at the corners of $name', (profile) => {
+    const m = demoDisplayMetrics(profile)
+    const inset = (m.bodyWidth - m.displayWidth) / 2
+    const glassLip = (m.bezelWidth - m.displayWidth) / 2
+    expect(inset).toBeLessThanOrEqual(millimetersToScene(1))
+    expect(inset).toBeCloseTo((m.bodyHeight - m.displayHeight) / 2, 8)
+    expect(glassLip).toBeGreaterThan(0)
+    expect(glassLip).toBeLessThan(inset)
+    expect(glassLip).toBeCloseTo((m.bezelHeight - m.displayHeight) / 2, 8)
+    expect(glassLip).toBeCloseTo(m.bezelCornerRadius - m.displayCornerRadius, 8)
   })
 })

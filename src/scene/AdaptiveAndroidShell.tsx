@@ -10,25 +10,29 @@ import {
   createRoundedRectangleGeometry,
   createRoundedRectangleShape,
 } from '../model/roundedRectangle'
-import { fittedPhoneDisplayMetrics } from '../model/publicPhoneAssets'
+import { androidFrameRadius, type FittedPhoneDisplayMetrics } from '../model/publicPhoneAssets'
 import { PixelCameraBar } from './PixelCameraBar'
 
 export function AdaptiveAndroidShell({
   profile,
   finishId,
+  display,
 }: {
   profile: PhoneProfile
   finishId: PhoneFinishId
+  display: FittedPhoneDisplayMetrics
 }) {
   const finish = phoneFinish(finishId)
   const pixel = profile.id.startsWith('pixel-')
   const {
     bodyWidth: width, bodyHeight: height, bodyDepth: depth,
     bezelWidth, bezelHeight, bezelCornerRadius, displayWidth, displayHeight, displayCornerRadius,
-  } = fittedPhoneDisplayMetrics(profile)
+  } = display
 
-  const cornerRadius = Math.min(width, height) * (pixel ? 0.168 : 0.115)
-  const bevel = Math.min(depth * 0.14, 0.022)
+  // The extrusion adds its bevel outside the path. Keep glass, frame and
+  // illuminated pixels concentric and avoid an overhanging front plate.
+  const bevel = Math.min(depth * 0.14, 0.022, (width - bezelWidth) / 2)
+  const cornerRadius = androidFrameRadius(profile.id, width) - bevel
   const frameDepth = Math.max(depth - bevel * 2, depth * 0.65)
 
   const geometries = useMemo(() => {
@@ -44,7 +48,12 @@ export function AdaptiveAndroidShell({
     })
     chassis.translate(0, 0, -frameDepth / 2)
 
-    const backPlate = createRoundedRectangleGeometry(pixel ? bezelWidth : width * 0.91, pixel ? bezelHeight : height * 0.955, pixel ? bezelCornerRadius : cornerRadius * 0.85, 24)
+    const backPlate = createRoundedRectangleGeometry(
+      width * (pixel ? 0.958 : 0.91),
+      height * (pixel ? 0.98 : 0.955),
+      width * (pixel ? 0.153 : 0.098),
+      24,
+    )
     const frontBezel = createRoundedRectangleGeometry(bezelWidth, bezelHeight, bezelCornerRadius, 24)
     const screenBacking = createRoundedRectangleGeometry(displayWidth, displayHeight, displayCornerRadius, 24)
 
@@ -98,7 +107,7 @@ export function AdaptiveAndroidShell({
 
       {/* Front matte black glass bezel & dark screen backing */}
       <mesh geometry={geometries.frontBezel} position={[0, 0, depth / 2 + 0.0001]} name="android-front-bezel">
-        <meshStandardMaterial color="#050608" roughness={0.22} metalness={0.05} />
+        <meshBasicMaterial color="#080a0e" toneMapped={false} />
       </mesh>
       <mesh geometry={geometries.screenBacking} position={[0, 0, depth / 2 + 0.0004]} name="android-screen-backing">
         <meshBasicMaterial color="#030406" />

@@ -36,6 +36,7 @@ import {
   type PhoneProfile,
 } from '../../shared/phoneGeometry.mjs'
 import {
+  demoDisplayMetrics,
   fittedPhoneDisplayMetrics,
   publicPhoneAssetForProfile,
 } from '../model/publicPhoneAssets'
@@ -525,7 +526,11 @@ export function IPhone17Model({
     publishRenderDiagnostics()
   })
 
-  const displayMetrics = useMemo(() => fittedPhoneDisplayMetrics(profile), [profile])
+  const demo = screenMedia?.kind === 'texture' && !!screenMedia.fitDisplay && !webEmbedUrl
+  const displayMetrics = useMemo(
+    () => demo ? demoDisplayMetrics(profile) : fittedPhoneDisplayMetrics(profile),
+    [demo, profile],
+  )
   const {
     bodyDepth,
     bezelWidth,
@@ -562,7 +567,7 @@ export function IPhone17Model({
     >
       {profile.id === 'android-adaptive' || profile.id.startsWith('pixel-') ? (
         <>
-          <AdaptiveAndroidShell profile={profile} finishId={finishId} />
+          <AdaptiveAndroidShell profile={profile} finishId={finishId} display={displayMetrics} />
           <ScreenSurface
             media={screenMedia}
             orientation={orientation}
@@ -583,7 +588,10 @@ export function IPhone17Model({
             media={screenMedia}
             orientation={orientation}
             webEmbedUrl={webEmbedUrl}
-            useImportedGeometry
+            useImportedGeometry={!demo}
+            displayWidth={demo ? fittedDisplayWidth : undefined}
+            displayHeight={demo ? fittedDisplayHeight : undefined}
+            cornerRadius={demo ? screenCornerRadius : undefined}
           />
           <DynamicIslandSurface />
         </Suspense>

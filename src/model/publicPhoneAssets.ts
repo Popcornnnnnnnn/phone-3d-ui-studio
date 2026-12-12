@@ -263,6 +263,31 @@ export function fittedPhoneDisplayMetrics(profile: PhoneProfile): FittedPhoneDis
   }
 }
 
+// Only redrawable studio demos use edge-to-edge glass. Keep the measured
+// display and the capture aspect intact for video, mirroring and physics.
+export function demoDisplayMetrics(profile: PhoneProfile): FittedPhoneDisplayMetrics {
+  const base = fittedPhoneDisplayMetrics(profile)
+  const { bodyWidth, bodyHeight } = base
+  const rim = millimetersToScene(0.55)
+  const inset = millimetersToScene(0.95)
+  const outerRadius = profile.id.startsWith('pixel-') || profile.id === 'android-adaptive'
+    ? androidFrameRadius(profile.id, bodyWidth)
+    : base.bezelCornerRadius + (bodyWidth - base.bezelWidth) / 2
+  return {
+    ...base,
+    bezelWidth: bodyWidth - 2 * rim,
+    bezelHeight: bodyHeight - 2 * rim,
+    bezelCornerRadius: outerRadius - rim,
+    displayWidth: bodyWidth - 2 * inset,
+    displayHeight: bodyHeight - 2 * inset,
+    displayCornerRadius: outerRadius - inset,
+  }
+}
+
+export function androidFrameRadius(profileId: string, bodyWidth: number) {
+  return bodyWidth * (profileId.startsWith('pixel-') ? 0.168 : 0.115)
+}
+
 export function publicPhoneGlbUrl(asset: PublicPhoneAssetSpec): string {
   return `${import.meta.env.BASE_URL}models/${asset.file}`
 }

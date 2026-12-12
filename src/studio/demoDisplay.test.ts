@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createAdaptiveAndroidProfile, PHONE_PROFILES } from '../../shared/phoneGeometry.mjs'
-import { fittedPhoneDisplayMetrics } from '../model/publicPhoneAssets'
+import { demoDisplayMetrics } from '../model/publicPhoneAssets'
 import { DEMO_SCREENS, DemoScreenRenderer } from './demoScreens'
 import { screenContentScale } from './screenMedia'
 
@@ -28,7 +28,7 @@ describe('demo display fitting', () => {
       const { media } = renderer
       const dispose = vi.spyOn(media.texture, 'dispose')
       for (const profile of profiles) {
-        const { displayWidth, displayHeight } = fittedPhoneDisplayMetrics(profile)
+        const { displayWidth, displayHeight } = demoDisplayMetrics(profile)
         const aspect = displayWidth / displayHeight
         const oldHeight = canvas.height
         fillRect.mockClear()
