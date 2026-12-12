@@ -161,7 +161,6 @@ object WebPlayRoomProtocol {
         screenHeightDp: Int,
         dpr: Double,
         modelHint: String?,
-        preferredProfileId: String = "android-adaptive",
     ): String {
         val clampedWidth = screenWidthDp.coerceIn(100, 4000)
         val clampedHeight = screenHeightDp.coerceIn(100, 4000)
@@ -175,7 +174,7 @@ object WebPlayRoomProtocol {
             if (!modelHint.isNullOrBlank()) {
                 put("modelHint", modelHint.trim().take(64))
             }
-            put("preferredProfileId", preferredProfileId)
+            // Let the desktop infer the hardware. A preference is a manual override.
         }.toString()
     }
 }

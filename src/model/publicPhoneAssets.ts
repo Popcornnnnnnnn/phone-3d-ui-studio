@@ -157,6 +157,9 @@ const PROFILE_TO_PUBLIC_GLB: Record<PhoneProfileId, PublicPhoneGlbId | null> = {
   'iphone-16-plus': 'iphone-16',
   'iphone-16-pro': 'iphone-16-pro',
   'iphone-16-pro-max': 'iphone-16-pro',
+  'pixel-9': null,
+  'pixel-9-pro': null,
+  'pixel-9-pro-xl': null,
   'android-adaptive': null,
 }
 
@@ -207,6 +210,19 @@ export function fittedPhoneDisplayMetrics(profile: PhoneProfile): FittedPhoneDis
       displayHeight,
       displayCornerRadius,
       islandOffsetFromTop: millimetersToScene(frontFace.islandOffsetFromTopMm),
+    }
+  }
+
+  if (profile.id.startsWith('pixel-')) {
+    const displayWidth = millimetersToScene(profile.displayMm.width)
+    const displayHeight = millimetersToScene(profile.displayMm.height)
+    return {
+      bodyWidth, bodyHeight, bodyDepth,
+      bezelWidth: bodyWidth * 0.958, bezelHeight: bodyHeight * 0.98,
+      bezelCornerRadius: bodyWidth * 0.153,
+      displayWidth, displayHeight,
+      displayCornerRadius: bodyWidth * 0.125,
+      islandOffsetFromTop: millimetersToScene(5.2),
     }
   }
 

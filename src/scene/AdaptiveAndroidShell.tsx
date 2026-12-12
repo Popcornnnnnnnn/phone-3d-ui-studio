@@ -2,7 +2,6 @@ import { RoundedBox } from '@react-three/drei'
 import { useEffect, useMemo } from 'react'
 import { ExtrudeGeometry } from 'three'
 import {
-  millimetersToScene,
   phoneFinish,
   type PhoneFinishId,
   type PhoneProfile,
@@ -11,6 +10,8 @@ import {
   createRoundedRectangleGeometry,
   createRoundedRectangleShape,
 } from '../model/roundedRectangle'
+import { fittedPhoneDisplayMetrics } from '../model/publicPhoneAssets'
+import { PixelCameraBar } from './PixelCameraBar'
 
 export function AdaptiveAndroidShell({
   profile,
@@ -20,13 +21,13 @@ export function AdaptiveAndroidShell({
   finishId: PhoneFinishId
 }) {
   const finish = phoneFinish(finishId)
-  const width = millimetersToScene(profile.bodyMm.width)
-  const height = millimetersToScene(profile.bodyMm.height)
-  const depth = millimetersToScene(profile.bodyMm.depth)
-  const displayWidth = millimetersToScene(profile.displayMm.width)
-  const displayHeight = millimetersToScene(profile.displayMm.height)
+  const pixel = profile.id.startsWith('pixel-')
+  const {
+    bodyWidth: width, bodyHeight: height, bodyDepth: depth,
+    bezelWidth, bezelHeight, bezelCornerRadius, displayWidth, displayHeight, displayCornerRadius,
+  } = fittedPhoneDisplayMetrics(profile)
 
-  const cornerRadius = Math.min(width, height) * 0.115
+  const cornerRadius = Math.min(width, height) * (pixel ? 0.168 : 0.115)
   const bevel = Math.min(depth * 0.14, 0.022)
   const frameDepth = Math.max(depth - bevel * 2, depth * 0.65)
 
@@ -43,12 +44,12 @@ export function AdaptiveAndroidShell({
     })
     chassis.translate(0, 0, -frameDepth / 2)
 
-    const backPlate = createRoundedRectangleGeometry(width * 0.91, height * 0.955, cornerRadius * 0.85, 24)
-    const frontBezel = createRoundedRectangleGeometry(width * 0.976, height * 0.986, cornerRadius * 0.94, 24)
-    const screenBacking = createRoundedRectangleGeometry(displayWidth, displayHeight, Math.min(width, height) * 0.100, 24)
+    const backPlate = createRoundedRectangleGeometry(pixel ? bezelWidth : width * 0.91, pixel ? bezelHeight : height * 0.955, pixel ? bezelCornerRadius : cornerRadius * 0.85, 24)
+    const frontBezel = createRoundedRectangleGeometry(bezelWidth, bezelHeight, bezelCornerRadius, 24)
+    const screenBacking = createRoundedRectangleGeometry(displayWidth, displayHeight, displayCornerRadius, 24)
 
     return { chassis, backPlate, frontBezel, screenBacking }
-  }, [bevel, cornerRadius, displayHeight, displayWidth, frameDepth, height, width])
+  }, [bevel, bezelCornerRadius, bezelHeight, bezelWidth, cornerRadius, displayCornerRadius, displayHeight, displayWidth, frameDepth, height, pixel, width])
 
   useEffect(
     () => () => {
@@ -65,7 +66,7 @@ export function AdaptiveAndroidShell({
   const lensPositions = [-width * 0.21, 0, width * 0.21]
 
   return (
-    <group name="android-adaptive-shell">
+    <group name={`${profile.id}-shell`}>
       {/* Brushed aluminum unibody frame */}
       <mesh geometry={geometries.chassis} castShadow receiveShadow name="android-chassis">
         <meshPhysicalMaterial
@@ -113,52 +114,56 @@ export function AdaptiveAndroidShell({
       </mesh>
 
       {/* Flagship horizontal rear camera visor */}
-      <group position={[0, visorY, visorZ]} name="android-camera-visor">
-        <RoundedBox
-          args={[width * 0.88, 0.255, 0.044]}
-          radius={0.055}
-          smoothness={6}
-          castShadow
-        >
-          <meshPhysicalMaterial
-            color="#111419"
-            metalness={0.78}
-            roughness={0.22}
-            clearcoat={0.45}
-            envMapIntensity={1.25}
-          />
-        </RoundedBox>
+      {pixel ? (
+        <PixelCameraBar pro={profile.id !== 'pixel-9'} height={height} depth={depth} frameColor={finish.frameHex} />
+      ) : (
+        <group position={[0, visorY, visorZ]} name="android-camera-visor">
+          <RoundedBox
+            args={[width * 0.88, 0.255, 0.044]}
+            radius={0.055}
+            smoothness={6}
+            castShadow
+          >
+            <meshPhysicalMaterial
+              color="#111419"
+              metalness={0.78}
+              roughness={0.22}
+              clearcoat={0.45}
+              envMapIntensity={1.25}
+            />
+          </RoundedBox>
 
-        {lensPositions.map((lx, idx) => (
-          <group key={idx} position={[lx, 0, -0.022]} rotation={[Math.PI / 2, 0, 0]}>
-            <mesh>
-              <cylinderGeometry args={[0.072, 0.076, 0.016, 28]} />
-              <meshPhysicalMaterial
-                color={finish.frameHex}
-                metalness={0.9}
-                roughness={0.18}
-                envMapIntensity={1.3}
-              />
-            </mesh>
-            <mesh position={[0, -0.009, 0]}>
-              <cylinderGeometry args={[0.054, 0.054, 0.004, 24]} />
-              <meshPhysicalMaterial
-                color="#090d16"
-                metalness={0.2}
-                roughness={0.06}
-                clearcoat={1}
-                reflectivity={1}
-              />
-            </mesh>
-          </group>
-        ))}
+          {lensPositions.map((lx, idx) => (
+            <group key={idx} position={[lx, 0, -0.022]} rotation={[Math.PI / 2, 0, 0]}>
+              <mesh>
+                <cylinderGeometry args={[0.072, 0.076, 0.016, 28]} />
+                <meshPhysicalMaterial
+                  color={finish.frameHex}
+                  metalness={0.9}
+                  roughness={0.18}
+                  envMapIntensity={1.3}
+                />
+              </mesh>
+              <mesh position={[0, -0.009, 0]}>
+                <cylinderGeometry args={[0.054, 0.054, 0.004, 24]} />
+                <meshPhysicalMaterial
+                  color="#090d16"
+                  metalness={0.2}
+                  roughness={0.06}
+                  clearcoat={1}
+                  reflectivity={1}
+                />
+              </mesh>
+            </group>
+          ))}
 
-        {/* LED flash dot */}
-        <mesh position={[width * 0.34, 0.045, -0.023]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.022, 0.022, 0.004, 16]} />
-          <meshStandardMaterial color="#f5ebd2" emissive="#2a2210" roughness={0.25} />
-        </mesh>
-      </group>
+          {/* LED flash dot */}
+          <mesh position={[width * 0.34, 0.045, -0.023]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.022, 0.022, 0.004, 16]} />
+            <meshStandardMaterial color="#f5ebd2" emissive="#2a2210" roughness={0.25} />
+          </mesh>
+        </group>
+      )}
 
       {/* Side power & volume rocker buttons (right edge +X) */}
       <RoundedBox

@@ -61,9 +61,9 @@ describe('usePhoneAppearance matching helpers', () => {
       },
       { sourcePrefix: 'web' },
     )
-    expect(androidUpdate.nextPrefs.profileId).toBe('android-adaptive')
+    expect(androidUpdate.nextPrefs.profileId).toBe('pixel-9-pro')
     expect(androidUpdate.nextPrefs.autoMatch).toBe(true)
-    expect(androidUpdate.nextDevice.detectedLabel).toBe('Adaptive · Pixel 9 Pro')
+    expect(androidUpdate.nextDevice.detectedLabel).toBe('Pixel 9 Pro')
   })
 
   it('disconnecting and reconnecting auto-matches again and honors explicit mobile finish changes', () => {

@@ -560,7 +560,7 @@ export function IPhone17Model({
       ]}
       position={externallyDriven ? [0, 0, 0] : [0, useTabletopStandard ? TABLETOP_PHONE_CENTER_Y : 0.1, 0]}
     >
-      {profile.id === 'android-adaptive' ? (
+      {profile.id === 'android-adaptive' || profile.id.startsWith('pixel-') ? (
         <>
           <AdaptiveAndroidShell profile={profile} finishId={finishId} />
           <ScreenSurface

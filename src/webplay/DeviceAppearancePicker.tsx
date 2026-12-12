@@ -19,6 +19,9 @@ const ORDERED_PROFILES: readonly PhoneProfileId[] = [
   'iphone-16-pro-max',
   'iphone-16',
   'iphone-16-plus',
+  'pixel-9',
+  'pixel-9-pro',
+  'pixel-9-pro-xl',
   'android-adaptive',
 ]
 
