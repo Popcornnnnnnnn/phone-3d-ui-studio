@@ -14,7 +14,6 @@ import type { PhoneFinishId, PhoneProfile } from '../../shared/phoneGeometry.mjs
 import {
   TABLETOP_PHONE_CENTER_Y,
   TABLETOP_PHONE_MOTION_CENTER_Y,
-  groundedTabletopPhoneCenterY,
   type ReviewView,
   type ScreenOrientation,
 } from '../model/iphone17'
@@ -32,7 +31,7 @@ import type {
   LivePoseKinematics,
   PoseRenderDiagnostics,
 } from '../studio/useLivePhoneSource'
-import { phoneCenterFollowStep } from './cameraFollow'
+import { phoneCenterFollowStep, TABLETOP_HERO_OFFSET, trackedPhoneCenter } from './cameraFollow'
 import { IPhone17Model } from './IPhone17Model'
 import {
   createLiveFrameRenderSubmissionTracker,
@@ -218,7 +217,7 @@ function cameraSetup(view: ReviewView, useTabletopStandard: boolean): CameraSetu
       up: [0, 1, 0],
     },
     hero: {
-      position: [2.9, TABLETOP_PHONE_CENTER_Y + 2.35, 4.75],
+      position: [TABLETOP_HERO_OFFSET[0], TABLETOP_PHONE_CENTER_Y + TABLETOP_HERO_OFFSET[1], TABLETOP_HERO_OFFSET[2]],
       target,
       up: [0, 1, 0],
     },
@@ -286,18 +285,13 @@ function ReviewCamera({
   useFrame((_, delta) => {
     const state = transition.current
     const livePose = livePoseRef?.current
-    const followsGroundedPhone =
-      view === 'calibration' && useTabletopStandard
+    const nextCenterY = trackedPhoneCenter(view, useTabletopStandard, livePose?.quaternion)
 
-    if (followsGroundedPhone) {
-      let nextCenterY = TABLETOP_PHONE_CENTER_Y
-      if (livePose) {
-        const [x, y, z, w] = livePose.quaternion
-        nextCenterY = groundedTabletopPhoneCenterY({ x, y, z, w })
-      }
+    if (nextCenterY !== null) {
       if (state.active) {
         state.followedPhoneCenterY = nextCenterY
-        state.toPosition.y = nextCenterY
+        // Translate the complete rig, retaining the elevated hero viewing angle.
+        state.toPosition.y += nextCenterY - state.toTarget.y
         state.toTarget.y = nextCenterY
       } else {
         if (controlsRef.current) {

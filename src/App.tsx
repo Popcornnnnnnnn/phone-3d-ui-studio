@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppearance, type Appearance } from './appearance'
 import { formatDemoScreenLabel, formatPresetName, useI18n } from './i18n'
-import { SpatialExperience } from './spatial/SpatialExperience'
 import { WorkspaceConnection, WorkspaceInspector, WorkspaceStatus } from './workspace/WorkspaceUI'
 import { StudioSelect } from './workspace/StudioSelect'
 import { SpatialViewport } from './spatial/SpatialViewport'
 import { SpatialWorkspace } from './spatial/SpatialWorkspace'
 import { MarbleWorkspace } from './marble/MarbleWorkspace'
-import { WebPlayWorkspace } from './webplay/WebPlayWorkspace'
 import { MobilePlayView } from './webplay/MobilePlayView'
 import { DeviceAppearancePicker } from './webplay/DeviceAppearancePicker'
 import { PairPhoneControl } from './webplay/PairPhoneControl'
@@ -38,9 +36,14 @@ import { studioRenderConfigurationFromSearch } from './studio/renderConfiguratio
 import { useLivePhoneSource } from './studio/useLivePhoneSource'
 import { useLocalVideoSource } from './studio/useLocalVideoSource'
 import { StudioIntroVeil } from './studio/StudioIntroVeil'
+import { ExperienceGuideDialog, type StudioLaunchTarget } from './studio/ExperienceGuideDialog'
+import { LandingView } from './landing/LandingView'
+import type { ShowreelChapterId } from './landing/showreelManifest'
+
+const ShowreelRecorderView = lazy(() => import('./landing/ShowreelRecorderView'))
 
 type ScreenSourceMode = 'demo' | 'local' | 'capture' | 'embed' | 'live'
-type WebWorkspaceTab = 'webplay' | 'showcase' | 'local'
+type WebWorkspaceTab = 'landing' | 'showcase' | 'local'
 
 function formatLatency(value: number | null) {
   return value === null ? '—' : `${Math.round(value)} ms`
@@ -125,7 +128,7 @@ function StudioWordmark() {
 function detectMobileBrowser(): boolean {
   if (typeof window === 'undefined') return false
   const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false
-  return coarse && window.innerWidth <= 900
+  return coarse && window.innerWidth <= 640
 }
 
 export function App() {
@@ -136,26 +139,49 @@ export function App() {
     () => initialParams.has('bridge') || initialParams.get('mode') === 'local',
     [initialParams],
   )
-  const [forceDesktopWeb, setForceDesktopWeb] = useState(() => initialParams.get('view') === 'desktop')
   const [mobileScreen] = useState(detectMobileBrowser)
+  const [mobileControllerOpen, setMobileControllerOpen] = useState(() => initialPairCode !== null)
 
-  const [mode, setMode] = useState(() => initialParams.get('mode') === 'mirroring' ? 'mirroring' : 'spatial')
-  const [experience, setExperience] = useState<'tracking' | 'marble'>(() => initialParams.get('experience') === 'tracking' ? 'tracking' : 'marble')
-  const [webTab, setWebTab] = useState<WebWorkspaceTab>(() => {
-    if (hasExplicitLocalParam) return 'local'
+  const [mode, setMode] = useState(() => {
+    const paramMode = initialParams.get('mode')
     const tabParam = initialParams.get('tab')
-    if (tabParam === 'tray' || tabParam === 'play' || tabParam === 'webplay') return 'webplay'
-    return 'showcase'
+    if (paramMode === 'spatial' || tabParam === 'arkit') return 'spatial'
+    return desktop ? 'spatial' : 'mirroring'
+  })
+  const [experience, setExperience] = useState<'tracking' | 'marble'>(() =>
+    initialParams.get('experience') === 'tracking' || initialParams.get('tab') === 'arkit'
+      ? 'tracking'
+      : 'marble',
+  )
+  const [webTab, setWebTab] = useState<WebWorkspaceTab>(() => {
+    const tabParam = initialParams.get('tab')
+    if (hasExplicitLocalParam || tabParam === 'pro' || tabParam === 'local' || tabParam === 'arkit') return 'local'
+    if (tabParam === 'studio' || tabParam === 'showcase') return 'showcase'
+    return 'landing'
   })
 
-  const showMobileController = !desktop && (initialPairCode !== null || (mobileScreen && !forceDesktopWeb && !hasExplicitLocalParam))
-  const sharedRoom = useSharedRoom(!desktop && !showMobileController)
+  const [recorderOpen, setRecorderOpen] = useState(
+    () => !desktop && initialParams.get('recorder') === 'showreel',
+  )
+  const [recorderChapter, setRecorderChapter] = useState<ShowreelChapterId>(() => {
+    const ch = initialParams.get('chapter')
+    return ch === 'screen' || ch === 'pose' ? ch : 'sync'
+  })
+  const [landingScrolled, setLandingScrolled] = useState(false)
+
+  const showMobileController = !desktop && !recorderOpen && mobileControllerOpen
+  const [roomActivated, setRoomActivated] = useState(() => webTab === 'showcase')
+  const sharedRoom = useSharedRoom(!desktop && !recorderOpen && !showMobileController && roomActivated)
 
   const activeWorkspace = mode === 'mirroring' ? 'mirroring' : experience
   const [visited, setVisited] = useState(() => new Set([activeWorkspace]))
+  const [studioSourceMode, setStudioSourceMode] = useState<ScreenSourceMode>('demo')
+  const [studioView, setStudioView] = useState<ReviewView>('hero')
+  const [studioShowGrid, setStudioShowGrid] = useState(false)
+  const [studioShowAxes, setStudioShowAxes] = useState(false)
   const [studioInspectorOpen, setStudioInspectorOpen] = useState(false)
-  const [traySettingsOpen, setTraySettingsOpen] = useState(false)
   const [pairDialogOpen, setPairDialogOpen] = useState(false)
+  const [exploreGuideOpen, setExploreGuideOpen] = useState(false)
   const [pairCalloutDismissed, setPairCalloutDismissed] = useState(() => {
     try {
       return window.sessionStorage.getItem('phone3d.pairCalloutDismissed.v1') === '1'
@@ -165,6 +191,60 @@ export function App() {
   })
   const { appearance } = useAppearance()
   const { locale, toggleLocale, t } = useI18n()
+
+  const selectWebTab = useCallback((nextTab: WebWorkspaceTab) => {
+    setWebTab(nextTab)
+    if (nextTab === 'showcase') {
+      setRoomActivated(true)
+    }
+    const url = new URL(location.href)
+    if (nextTab === 'landing') {
+      url.searchParams.delete('tab')
+    } else if (nextTab === 'showcase') {
+      url.searchParams.set('tab', 'studio')
+    } else {
+      url.searchParams.set('tab', 'pro')
+    }
+    history.replaceState(null, '', url)
+    if (nextTab === 'landing') {
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    }
+  }, [])
+
+  const enterStudio = useCallback(
+    (options?: {
+      source?: StudioLaunchTarget
+      view?: 'hero' | 'side' | 'calibration'
+      showGrid?: boolean
+      showAxes?: boolean
+      openInspector?: boolean
+      openPair?: boolean
+    }) => {
+      if (options?.source) setStudioSourceMode(options.source)
+      if (options?.view) {
+        setStudioView(options.view)
+        if (options.showGrid === undefined) {
+          setStudioShowGrid(options.view === 'side')
+        }
+      }
+      if (options?.showGrid !== undefined) {
+        setStudioShowGrid(options.showGrid)
+      }
+      if (options?.showAxes !== undefined) {
+        setStudioShowAxes(options.showAxes)
+      }
+      if (options?.openPair) {
+        setRoomActivated(true)
+        setStudioInspectorOpen(false)
+        setPairDialogOpen(true)
+      } else if (options?.openInspector !== undefined) {
+        setStudioInspectorOpen(options.openInspector)
+      }
+      selectWebTab('showcase')
+    },
+    [selectWebTab],
+  )
+
   useEffect(() => {
     if (!studioInspectorOpen) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -202,14 +282,50 @@ export function App() {
     }
   }, [])
 
+  const openRecorder = useCallback((chapter: ShowreelChapterId = 'sync') => {
+    setRecorderChapter(chapter)
+    setRecorderOpen(true)
+    const url = new URL(location.href)
+    url.searchParams.set('recorder', 'showreel')
+    url.searchParams.set('chapter', chapter)
+    history.replaceState(null, '', url)
+  }, [])
+
+  const closeRecorder = useCallback(() => {
+    setRecorderOpen(false)
+    const url = new URL(location.href)
+    url.searchParams.delete('recorder')
+    url.searchParams.delete('chapter')
+    history.replaceState(null, '', url)
+  }, [])
+
+  useEffect(() => {
+    if (desktop || recorderOpen || showMobileController || webTab !== 'landing') return
+    const onScroll = () => setLandingScrolled(window.scrollY > 48)
+    const raf = window.requestAnimationFrame(onScroll)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [desktop, recorderOpen, showMobileController, webTab])
+
+  if (!desktop && recorderOpen) {
+    return (
+      <Suspense fallback={<div style={{ minHeight: '100dvh', background: 'var(--app-background)' }} />}>
+        <ShowreelRecorderView initialChapter={recorderChapter} onExitRecorder={closeRecorder} />
+      </Suspense>
+    )
+  }
+
   if (showMobileController) {
     return (
       <MobilePlayView
         initialRoomCode={initialPairCode}
         onSwitchToDesktop={() => {
-          setForceDesktopWeb(true)
+          setMobileControllerOpen(false)
           const url = new URL(location.href)
-          url.searchParams.set('view', 'desktop')
+          url.searchParams.delete('pair')
           history.replaceState(null, '', url)
         }}
       />
@@ -232,45 +348,64 @@ export function App() {
     )
   }
 
-  const rightDrawerOpen =
-    (webTab === 'showcase' && studioInspectorOpen) ||
-    (webTab === 'webplay' && traySettingsOpen)
+  const isLanding = webTab === 'landing'
+  const rightDrawerOpen = webTab === 'showcase' && studioInspectorOpen
   const showPairCallout =
     !rightDrawerOpen &&
-    (webTab === 'showcase' || webTab === 'webplay') &&
+    webTab === 'showcase' &&
     !sharedRoom.paired &&
     !pairCalloutDismissed
 
   return (
-    <div className="studio-app">
+    <div className={'studio-app' + (isLanding ? ' is-landing' : '')}>
       <StudioIntroVeil />
-      <nav className="studio-mode-nav" aria-label="Studio mode">
+      <nav
+        className={
+          'studio-mode-nav' +
+          (isLanding ? ' is-landing-nav' + (landingScrolled ? ' is-scrolled' : '') : '')
+        }
+        aria-label="Studio mode"
+      >
         <div className="studio-hud-left">
-          <div className="studio-brand">
+          <button
+            type="button"
+            className="studio-brand studio-brand-btn"
+            aria-label="Phone 3D Overview"
+            onClick={() => selectWebTab('landing')}
+          >
             <StudioWordmark />
-          </div>
-          <span className="studio-hud-kicker">{t.hudKicker}</span>
+          </button>
+          {!isLanding && <span className="studio-hud-kicker">{t.hudKicker}</span>}
           <div className="studio-nav-pills">
-            <button aria-pressed={webTab === 'showcase'} onClick={() => setWebTab('showcase')}>
+            <button aria-pressed={webTab === 'landing'} onClick={() => selectWebTab('landing')}>
+              {t.navOverview}
+            </button>
+            <button aria-pressed={webTab === 'showcase'} onClick={() => selectWebTab('showcase')}>
               {t.navStudio}
             </button>
-            <button aria-pressed={webTab === 'webplay'} onClick={() => setWebTab('webplay')}>
-              {t.navTray}
-            </button>
-            <button aria-pressed={webTab === 'local'} onClick={() => setWebTab('local')}>
-              {t.navArkit}
+            <button aria-pressed={webTab === 'local'} onClick={() => selectWebTab('local')}>
+              {t.navPro}
             </button>
           </div>
         </div>
         <div className="studio-hud-right">
           <div className="studio-hud-actions">
-            {(webTab === 'showcase' || webTab === 'webplay') && (
+            {isLanding && (
+              <button
+                type="button"
+                className="igloo-bracket-btn pair-cta-btn"
+                onClick={() => enterStudio({ source: 'demo', view: 'hero' })}
+              >
+                {t.landingLaunchCta}
+              </button>
+            )}
+            {webTab === 'showcase' && (
               <div className="pair-callout-anchor">
                 <PairPhoneControl
                   sharedRoom={sharedRoom}
-                  activeMode={webTab === 'webplay' ? 'webplay' : 'showcase'}
                   open={pairDialogOpen}
                   onOpenChange={setPairDialogOpen}
+                  onOpenExploreMore={() => setExploreGuideOpen(true)}
                 />
                 {showPairCallout && (
                   <aside className="pair-guide-callout" aria-label={t.pairCalloutTitle}>
@@ -286,11 +421,7 @@ export function App() {
                         ×
                       </button>
                     </div>
-                    <p className="pair-guide-callout-copy">
-                      {webTab === 'webplay'
-                        ? t.pairCalloutTray
-                        : t.pairCalloutShowcase}
-                    </p>
+                    <p className="pair-guide-callout-copy">{t.pairCalloutShowcase}</p>
                     <button
                       type="button"
                       className="pair-guide-callout-cta"
@@ -302,6 +433,16 @@ export function App() {
                 )}
               </div>
             )}
+            {!isLanding && (
+              <button
+                type="button"
+                className="igloo-bracket-btn"
+                aria-expanded={exploreGuideOpen}
+                onClick={() => setExploreGuideOpen(true)}
+              >
+                {t.exploreMore}
+              </button>
+            )}
             {webTab === 'showcase' && (
               <button
                 type="button"
@@ -310,16 +451,6 @@ export function App() {
                 onClick={() => setStudioInspectorOpen((v) => !v)}
               >
                 {t.controls}
-              </button>
-            )}
-            {webTab === 'webplay' && (
-              <button
-                type="button"
-                className="igloo-bracket-btn"
-                aria-expanded={traySettingsOpen}
-                onClick={() => setTraySettingsOpen((v) => !v)}
-              >
-                {t.settings}
               </button>
             )}
             <StudioSelect
@@ -352,32 +483,47 @@ export function App() {
               <span className={locale === 'en' ? 'is-active' : ''}>EN</span>
             </button>
           </div>
-          <div
-            className={
-              'studio-manifesto' +
-              (showPairCallout || rightDrawerOpen || webTab === 'local' ? ' is-hidden' : '')
-            }
-            aria-hidden={showPairCallout || rightDrawerOpen || webTab === 'local'}
-          >
-            <p className="studio-manifesto-title">{t.manifestoTitle}</p>
-            <p className="studio-manifesto-copy">
-              {webTab === 'webplay' ? t.manifestoTray : t.manifestoShowcase}
-            </p>
-          </div>
+          {webTab === 'showcase' && (
+            <div
+              className={
+                'studio-manifesto' +
+                (showPairCallout || rightDrawerOpen ? ' is-hidden' : '')
+              }
+              aria-hidden={showPairCallout || rightDrawerOpen}
+            >
+              <p className="studio-manifesto-title">{t.manifestoTitle}</p>
+              <p className="studio-manifesto-copy">{t.manifestoShowcase}</p>
+            </div>
+          )}
         </div>
       </nav>
-      {webTab === 'webplay' ? (
-        <WebPlayWorkspace
-          active
-          sharedRoom={sharedRoom}
-          hideTopRightControls
-          settingsOpen={traySettingsOpen}
-          onSettingsOpenChange={setTraySettingsOpen}
+      {webTab === 'landing' ? (
+        <LandingView
+          isMobile={mobileScreen}
+          onEnterStudio={enterStudio}
+          onPairPhone={() => {
+            if (mobileScreen) {
+              setMobileControllerOpen(true)
+            } else {
+              enterStudio({ openPair: true })
+            }
+          }}
+          onOpenExploreGuide={() => setExploreGuideOpen(true)}
+          onOpenProLab={() => selectWebTab('local')}
+          onOpenRecorder={openRecorder}
         />
       ) : webTab === 'showcase' ? (
         <MirroringApp
           active
           defaultSourceMode="demo"
+          sourceMode={studioSourceMode}
+          onSourceModeChange={setStudioSourceMode}
+          view={studioView}
+          onViewChange={setStudioView}
+          showGrid={studioShowGrid}
+          onShowGridChange={setStudioShowGrid}
+          showAxes={studioShowAxes}
+          onShowAxesChange={setStudioShowAxes}
           sharedRoom={sharedRoom}
           overlayMode
           inspectorOpen={studioInspectorOpen}
@@ -387,12 +533,24 @@ export function App() {
       ) : (
         <div className="local-arkit-shell">
           <div className="spatial-experience-nav" role="group" aria-label="Local Mac bridge workspace">
-            <button aria-pressed={mode === 'spatial'} onClick={() => navigate('spatial', 'marble')}>{t.localTray}</button>
-            <button aria-pressed={mode === 'mirroring'} onClick={() => navigate('mirroring')}>{t.localMirroring}</button>
+            <button aria-pressed={mode === 'mirroring'} onClick={() => navigate('mirroring')}>
+              {t.localMirroring}
+            </button>
+            <button aria-pressed={mode === 'spatial'} onClick={() => navigate('spatial', 'tracking')}>
+              {t.localSpatial}
+            </button>
           </div>
-          {mode === 'spatial' ? <SpatialExperience experience={experience} onExperienceChange={(value) => navigate('spatial', value)} showNavigation /> : <MirroringApp />}
+          {mode === 'spatial' ? <SpatialWorkspace active /> : <MirroringApp />}
         </div>
       )}
+      <ExperienceGuideDialog
+        open={exploreGuideOpen}
+        onClose={() => setExploreGuideOpen(false)}
+        onLaunchStudioSource={(source) =>
+          enterStudio({ source, openInspector: true })
+        }
+        onOpenProLab={() => selectWebTab('local')}
+      />
     </div>
   )
 }
@@ -400,6 +558,14 @@ export function App() {
 function MirroringApp({
   active = true,
   defaultSourceMode = 'live',
+  sourceMode: controlledSourceMode,
+  onSourceModeChange,
+  view: controlledView,
+  onViewChange,
+  showGrid: controlledShowGrid,
+  onShowGridChange,
+  showAxes: controlledShowAxes,
+  onShowAxesChange,
   sharedRoom,
   overlayMode = false,
   inspectorOpen = true,
@@ -408,6 +574,14 @@ function MirroringApp({
 }: {
   active?: boolean
   defaultSourceMode?: ScreenSourceMode
+  sourceMode?: ScreenSourceMode
+  onSourceModeChange?: (mode: ScreenSourceMode) => void
+  view?: ReviewView
+  onViewChange?: (view: ReviewView) => void
+  showGrid?: boolean
+  onShowGridChange?: (show: boolean) => void
+  showAxes?: boolean
+  onShowAxesChange?: (show: boolean) => void
   sharedRoom?: SharedRoomController
   overlayMode?: boolean
   inspectorOpen?: boolean
@@ -418,12 +592,46 @@ function MirroringApp({
   const [presetId, setPresetId] = useState('studio')
   const [animate, setAnimate] = useState(true)
   const [ambientMotion, setAmbientMotion] = useState(true)
-  const [showGrid, setShowGrid] = useState(false)
-  const [showAxes, setShowAxes] = useState(false)
-  const [view, setView] = useState<ReviewView>('hero')
+  const [internalShowGrid, setInternalShowGrid] = useState(false)
+  const showGrid = controlledShowGrid ?? internalShowGrid
+  const setShowGrid = useCallback(
+    (updater: boolean | ((prev: boolean) => boolean)) => {
+      const next = typeof updater === 'function' ? updater(showGrid) : updater
+      onShowGridChange?.(next)
+      if (controlledShowGrid === undefined) setInternalShowGrid(next)
+    },
+    [controlledShowGrid, onShowGridChange, showGrid],
+  )
+  const [internalShowAxes, setInternalShowAxes] = useState(false)
+  const showAxes = controlledShowAxes ?? internalShowAxes
+  const setShowAxes = useCallback(
+    (updater: boolean | ((prev: boolean) => boolean)) => {
+      const next = typeof updater === 'function' ? updater(showAxes) : updater
+      onShowAxesChange?.(next)
+      if (controlledShowAxes === undefined) setInternalShowAxes(next)
+    },
+    [controlledShowAxes, onShowAxesChange, showAxes],
+  )
+  const [internalView, setInternalView] = useState<ReviewView>('hero')
+  const view = controlledView ?? internalView
+  const setView = useCallback(
+    (next: ReviewView) => {
+      onViewChange?.(next)
+      if (controlledView === undefined) setInternalView(next)
+    },
+    [controlledView, onViewChange],
+  )
   const [cameraResetRevision, setCameraResetRevision] = useState(0)
   const [orientation, setOrientation] = useState<ScreenOrientation>('portrait')
-  const [sourceMode, setSourceMode] = useState<ScreenSourceMode>(defaultSourceMode)
+  const [internalSourceMode, setInternalSourceMode] = useState<ScreenSourceMode>(defaultSourceMode)
+  const sourceMode = controlledSourceMode ?? internalSourceMode
+  const setSourceMode = useCallback(
+    (next: ScreenSourceMode) => {
+      onSourceModeChange?.(next)
+      if (controlledSourceMode === undefined) setInternalSourceMode(next)
+    },
+    [controlledSourceMode, onSourceModeChange],
+  )
   const [embedDraft, setEmbedDraft] = useState('')
   const [embedUrl, setEmbedUrl] = useState<string | null>(null)
   const [embedError, setEmbedError] = useState<string | null>(null)
@@ -469,18 +677,23 @@ function MirroringApp({
   }, [applyBridgeDeviceProfile, livePhone.deviceProfile, sourceMode])
 
   const pairedPoseRef = useRef<PoseSample | null>(null)
+  const roomPaired = Boolean(sharedRoom?.paired)
+  const roomPeerPoseRef = sharedRoom?.peerPoseRef
+  const roomSubscribeMessages = sharedRoom?.subscribeMessages
+  const roomSendWorldSnapshot = sharedRoom?.sendWorldSnapshot
+
   useEffect(() => {
-    if (!active || sourceMode === 'live' || !sharedRoom?.paired) {
+    if (!active || sourceMode === 'live' || !roomPaired || !roomSubscribeMessages) {
       pairedPoseRef.current = null
       return
     }
-    if (sharedRoom.peerPoseRef.current) {
+    if (roomPeerPoseRef?.current) {
       pairedPoseRef.current = {
         timestampMs: Date.now(),
-        quaternion: sharedRoom.peerPoseRef.current,
+        quaternion: roomPeerPoseRef.current,
       }
     }
-    return sharedRoom.subscribeMessages((msg) => {
+    return roomSubscribeMessages((msg) => {
       if (msg.type === 'web-pose') {
         pairedPoseRef.current = {
           timestampMs: Date.now(),
@@ -493,14 +706,14 @@ function MirroringApp({
         })
       }
     })
-  }, [active, liveRenderScheduler, sharedRoom, sourceMode])
+  }, [active, liveRenderScheduler, roomPaired, roomPeerPoseRef, roomSubscribeMessages, sourceMode])
 
   const pairedVideoActive = sourceMode !== 'live' && roomVideo.media !== null
 
   useEffect(() => {
-    if (!active || sourceMode === 'live' || !sharedRoom?.paired) return
+    if (!active || sourceMode === 'live' || !roomPaired || !roomSendWorldSnapshot) return
     const sendShowcaseSnapshot = () => {
-      sharedRoom.sendWorldSnapshot({
+      roomSendWorldSnapshot({
         phone: { position: [...SPATIAL_START], quaternion: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2] },
         balls: [],
         activeBallId: null,
@@ -522,9 +735,9 @@ function MirroringApp({
       })
     }
     sendShowcaseSnapshot()
-    const timer = setInterval(sendShowcaseSnapshot, 250)
+    const timer = setInterval(sendShowcaseSnapshot, 2500)
     return () => clearInterval(timer)
-  }, [active, demoScreen.demoState.screenId, pairedVideoActive, sharedRoom, sourceMode])
+  }, [active, demoScreen.demoState.screenId, pairedVideoActive, roomPaired, roomSendWorldSnapshot, sourceMode])
 
   const screenMedia = pairedVideoActive
     ? roomVideo.media
@@ -706,7 +919,9 @@ function MirroringApp({
               sourceMode === 'live'
                 ? POSE_SMOOTHING_RATE[livePhone.posePresentationMode]
                 : webPairedPose
-                  ? 48
+                  ? sharedRoom?.status === 'paired-relay'
+                    ? 24
+                    : 48
                   : 24
             }
             onRenderedPoseChange={

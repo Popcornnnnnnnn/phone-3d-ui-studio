@@ -68,6 +68,11 @@ describe('webplay room relay', () => {
     phone.send(JSON.stringify({ type: 'web-action', action: 'toss', strength: 1 }))
     expect(await desktop.nextMessage()).toEqual({ type: 'web-action', action: 'toss', strength: 1 })
 
+    desktop.send(JSON.stringify({ type: 'peer-ping', atMs: 4242 }))
+    expect(await phone.nextMessage()).toEqual({ type: 'peer-ping', atMs: 4242 })
+    phone.send(JSON.stringify({ type: 'peer-pong', atMs: 4242 }))
+    expect(await desktop.nextMessage()).toEqual({ type: 'peer-pong', atMs: 4242 })
+
     phone.close()
     expect(await desktop.nextMessage()).toEqual({ type: 'peer-left', role: 'phone' })
     desktop.close()

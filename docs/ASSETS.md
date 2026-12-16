@@ -12,6 +12,7 @@ All 3D hardware models shipped in `public/models/` for the online web playground
 
 ## Original / Self-Hosted Components
 
+- **Pixel 9 / 9 Pro / 9 Pro XL** (`src/scene/PixelCameraBar.tsx`): Original parametric meshes using [Google hardware specifications](https://support.google.com/pixelphone/answer/7158570) for body dimensions, display resolution and pixel density. Camera bar, lenses, controls, and corner radii are visual approximations.
 - **Android (Adaptive) (`src/scene/AdaptiveAndroidShell.tsx`):** Original parametric Three.js mesh built directly from detected viewport aspect ratios and physical millimeter profiles (`shared/phoneGeometry.mjs`).
 - **Draco Decoder (`public/draco/`):** Self-hosted `draco_decoder.js`, `draco_decoder.wasm`, and `draco_wasm_wrapper.js` from Three.js (`three/examples/jsm/libs/draco/gltf/`, Apache-2.0 / MIT).
 - **Private Local Dev Reference (`public/local-assets/`):** Excluded from Git (`.gitignore`) and excluded from public Cloudflare static builds (`public/.assetsignore`, `npm run build:public`).

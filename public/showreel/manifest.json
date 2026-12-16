@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "chapters": {
+    "screen": {
+      "mode": "screen",
+      "screenVideoUrl": "./showreel/screen-screen.mp4",
+      "posterUrl": "./showreel/screen-poster.jpg"
+    }
+  }
+}

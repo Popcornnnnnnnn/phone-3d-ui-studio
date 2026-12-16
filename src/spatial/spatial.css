@@ -30,6 +30,68 @@
   filter: drop-shadow(var(--hud-glow));
 }
 
+.studio-brand-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.studio-brand-btn:hover {
+  opacity: 0.88;
+}
+
+.studio-mode-nav.is-landing-nav {
+  align-items: center;
+  padding: 18px 28px;
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  backdrop-filter: none;
+  pointer-events: none;
+  transition:
+    padding 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    backdrop-filter 180ms ease;
+}
+
+.studio-mode-nav.is-landing-nav .studio-hud-left,
+.studio-mode-nav.is-landing-nav .studio-hud-right {
+  pointer-events: auto;
+}
+
+.studio-mode-nav.is-landing-nav:not(.is-scrolled) .studio-brand {
+  color: #111827;
+  filter: none;
+}
+
+:root[data-color-scheme="dark"] .studio-mode-nav.is-landing-nav:not(.is-scrolled) .studio-brand {
+  color: #ffffff;
+  filter: drop-shadow(var(--hud-glow));
+}
+
+.studio-mode-nav.is-landing-nav.is-scrolled {
+  padding: 13px 28px;
+  background: rgb(18 25 38 / 74%);
+  border-bottom-color: rgb(255 255 255 / 16%);
+  backdrop-filter: blur(22px) saturate(145%);
+}
+
+:root[data-color-scheme="dark"] .studio-mode-nav.is-landing-nav.is-scrolled {
+  background: rgb(10 14 22 / 84%);
+  border-bottom-color: rgb(206 222 245 / 14%);
+}
+
+.studio-mode-nav.is-landing-nav .studio-hud-left {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+}
+
+.studio-mode-nav.is-landing-nav .studio-nav-pills {
+  margin-top: 0;
+}
+
 .studio-wordmark-svg {
   display: block;
   width: auto;
@@ -342,7 +404,7 @@
 }
 
 .local-arkit-shell {
-  padding-top: 96px;
+  padding-top: 104px;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -445,6 +507,7 @@
 
 @media(min-width: 761px) {
   .studio-app { height: 100dvh; overflow: hidden; }
+  .studio-app.is-landing { height: auto; min-height: 100dvh; overflow: visible; }
   .spatial-experience-nav { flex: none; }
   .spatial-experience { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 }
@@ -482,6 +545,14 @@
   .studio-mode-nav {
     padding: 14px;
     gap: 10px;
+  }
+  .studio-mode-nav.is-landing-nav {
+    padding: 10px 14px;
+  }
+  .studio-mode-nav.is-landing-nav .studio-hud-left {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
   }
   .studio-wordmark-svg {
     height: 15px;

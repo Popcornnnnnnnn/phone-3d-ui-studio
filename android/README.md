@@ -1,6 +1,6 @@
 # Phone 3D UI Studio — Android Companion
 
-Native Android companion app (Android 10+ / API 29+) with offline QR scanning supporting two modes, both automatically matching the `android-adaptive` 3D phone model:
+Native Android companion app (Android 10+ / API 29+) with offline QR scanning supporting two modes, both reporting Pixel 9, Pixel 9 Pro and Pixel 9 Pro XL for automatic matching. Other Android devices use the adaptive model:
 
 1. **L1 Room QR WebRTC P2P (`?pair=<CODE>`, Zero PC Install):** Scan the **Pair Phone** QR code on [phone3d.popcornnn.xyz](https://phone3d.popcornnn.xyz) (or type the 6-char room code `ABC-234`) to stream live full-screen WebRTC video + calibrated 60 Hz motion pose directly to your browser over LAN P2P.
 2. **L2 Local Bridge (`P3D1` H.264 TCP + `phone-pose` WebSocket):** Stream 60 fps 960 px Annex-B H.264 video (`MediaProjection` + `MediaCodec`) and 60–200 Hz IMU pose (`TYPE_GAME_ROTATION_VECTOR` + `TYPE_GYROSCOPE`) to `scripts/live-bridge.mjs` over Wi-Fi (`phone3dstudio://pair?bridge=...` QR from Studio's **Pair Local Phone** dialog) or wired USB (`adb reverse`).
@@ -13,8 +13,8 @@ Native Android companion app (Android 10+ / API 29+) with offline QR scanning su
 
 ## Wire Protocols
 
-- **Room P2P Mode (`/api/room/<CODE>?role=phone`)**: speaks `shared/webPlayProtocol.mjs` (`rtc-offer`/`rtc-answer`/`rtc-ice` with `4001` eviction protection), sends live `ScreenCapturerAndroid` H.264/VP8 video over the negotiated WebRTC video track, sends `web-device` (`platform: "android"`, `preferredProfileId: "android-adaptive"`), and streams 60 Hz calibrated `web-pose` over `'phone3d-pose'`.
-- **Local Bridge Mode (`ws://<host>:4319/?role=phone-pose&deviceModel=Android` + TCP `<host>:4320`)**: sends `phone-identity` (`deviceModel: "Android"`), periodic `clock-sync` v2 rounds, latest-wins `pose` packets (`captureSource: "android-mediaprojection"`), and 1 Hz `encoder-status`; streams `[4-byte BE recordLength]["P3D1"][4-byte BE metadataLength][UTF-8 JSON frame-meta][Annex-B H.264]` records gated by a 2-frame / 512 KiB / 100 ms admission window.
+- **Room P2P Mode (`/api/room/<CODE>?role=phone`)**: speaks `shared/webPlayProtocol.mjs` (`rtc-offer`/`rtc-answer`/`rtc-ice` with `4001` eviction protection), sends live `ScreenCapturerAndroid` H.264/VP8 video over the negotiated WebRTC video track, sends `web-device` (`platform: "android"`, `modelHint: Build.MODEL`), and streams 60 Hz calibrated `web-pose` over `'phone3d-pose'`.
+- **Local Bridge Mode (`ws://<host>:4319/?role=phone-pose&deviceModel=Android` + TCP `<host>:4320`)**: sends `phone-identity` (Pixel model or `Android` fallback), periodic `clock-sync` v2 rounds, latest-wins `pose` packets (`captureSource: "android-mediaprojection"`), and 1 Hz `encoder-status`; streams `[4-byte BE recordLength]["P3D1"][4-byte BE metadataLength][UTF-8 JSON frame-meta][Annex-B H.264]` records gated by a 2-frame / 512 KiB / 100 ms admission window.
 
 ## Quick Start (USB via `adb reverse`)
 
