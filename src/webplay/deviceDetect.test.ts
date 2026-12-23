@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detectedInfoFromMessage, inferPhoneFromDeviceInfo } from './deviceDetect'
+import { detectedInfoFromMessage, inferPhoneFromDeviceInfo, isPhoneViewport } from './deviceDetect'
 
 describe('deviceDetect', () => {
   it('matches iPhone 17 / 17 Pro 6.3-inch CSS viewport cohorts', () => {
@@ -75,5 +75,14 @@ describe('deviceDetect', () => {
     })
     expect(match.profileId).toBe('iphone-17')
     expect(match.confidence).toBe('fallback')
+  })
+
+  it('treats touch phones as phones in either orientation, but not tablets or desktops', () => {
+    expect(isPhoneViewport(true, 402, 874)).toBe(true)
+    expect(isPhoneViewport(true, 844, 390)).toBe(true)
+    expect(isPhoneViewport(true, 956, 440)).toBe(true)
+    expect(isPhoneViewport(true, 744, 1133)).toBe(false)
+    expect(isPhoneViewport(true, 1133, 744)).toBe(false)
+    expect(isPhoneViewport(false, 600, 400)).toBe(false)
   })
 })

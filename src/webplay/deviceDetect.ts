@@ -110,6 +110,11 @@ export function inferPhoneFromDeviceInfo(info: DetectedDeviceInfo): InferredPhon
   }
 }
 
+/** Uses the short side so a phone stays a phone in landscape and tablets do not match. */
+export function isPhoneViewport(coarsePointer: boolean, width: number, height: number): boolean {
+  return coarsePointer && Math.min(width, height) <= 640
+}
+
 export async function detectLocalDeviceInfo(): Promise<DetectedDeviceInfo> {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
     return { platform: 'other', screenWidth: 402, screenHeight: 874, dpr: 3 }

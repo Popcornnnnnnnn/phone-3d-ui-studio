@@ -38,6 +38,7 @@ import { useLocalVideoSource } from './studio/useLocalVideoSource'
 import { StudioIntroVeil } from './studio/StudioIntroVeil'
 import { ExperienceGuideDialog, type StudioLaunchTarget } from './studio/ExperienceGuideDialog'
 import { LandingView } from './landing/LandingView'
+import { isPhoneViewport } from './webplay/deviceDetect'
 import type { ShowreelChapterId } from './landing/showreelManifest'
 
 const ShowreelRecorderView = lazy(() => import('./landing/ShowreelRecorderView'))
@@ -128,7 +129,7 @@ function StudioWordmark() {
 function detectMobileBrowser(): boolean {
   if (typeof window === 'undefined') return false
   const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false
-  return coarse && window.innerWidth <= 640
+  return isPhoneViewport(coarse, window.innerWidth, window.innerHeight)
 }
 
 export function App() {
