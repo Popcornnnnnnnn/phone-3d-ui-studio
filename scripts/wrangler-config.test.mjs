@@ -1,0 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { expect, it } from 'vitest'
+
+it('keeps root previews and explicit Worker deployments on the same configuration', () => {
+  const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
+  const worker = read('../worker/wrangler.toml')
+    .replace('main = "src/index.ts"', 'main = "worker/src/index.ts"')
+    .replace('directory = "../dist"', 'directory = "./dist"')
+  expect(read('../wrangler.toml')).toBe(worker)
+})

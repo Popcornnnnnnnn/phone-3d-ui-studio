@@ -57,7 +57,7 @@ npm run dev -- --host 0.0.0.0   # 启动 Vite 开发服务器及 /api/room/:code
 npm run build:public            # 构建 dist/（base /）并移除私有 public/local-assets/
 ```
 
-线上部署采用单域名 **Cloudflare Workers Static Assets + Durable Object（`RoomRelay`）**，配置见 [`worker/wrangler.toml`](worker/wrangler.toml) 与 [`worker/src/index.ts`](worker/src/index.ts)，并通过 [`public/.assetsignore`](public/.assetsignore) 排除 `local-assets/`。公开轻量化 GLB 位于 `public/models/`，Draco 解码器自托管于 `public/draco/`。
+线上部署采用单域名 **Cloudflare Workers Static Assets + Durable Object（`RoomRelay`）**，入口为 [`worker/src/index.ts`](worker/src/index.ts)。Wrangler 在仓库根目录读取 [`wrangler.toml`](wrangler.toml)，在 Worker 目录读取 [`worker/wrangler.toml`](worker/wrangler.toml)。两种方式使用同一份构建产物，并通过 [`public/.assetsignore`](public/.assetsignore) 排除 `local-assets/`。公开轻量化 GLB 位于 `public/models/`，Draco 解码器自托管于 `public/draco/`。
 
 </details>
 

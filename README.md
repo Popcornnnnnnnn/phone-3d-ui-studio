@@ -64,7 +64,7 @@ npm run dev -- --host 0.0.0.0   # Local Vite server + /api/room/:code WebSocket 
 npm run build:public            # Builds dist/ (base /) and strips private public/local-assets/
 ```
 
-Cloudflare deployment uses single-origin **Workers Static Assets + Durable Object (`RoomRelay`)** configured in [`worker/wrangler.toml`](worker/wrangler.toml) and [`worker/src/index.ts`](worker/src/index.ts), with [`public/.assetsignore`](public/.assetsignore) excluding `local-assets/`. Processed public GLBs live in `public/models/` alongside self-hosted Three.js Draco decoders in `public/draco/`.
+Cloudflare deployment uses single-origin **Workers Static Assets + Durable Object (`RoomRelay`)** implemented in [`worker/src/index.ts`](worker/src/index.ts). Wrangler reads [`wrangler.toml`](wrangler.toml) from the repository root or [`worker/wrangler.toml`](worker/wrangler.toml) from the Worker directory. Both serve the same build, with [`public/.assetsignore`](public/.assetsignore) excluding `local-assets/`. Processed public GLBs live in `public/models/` alongside self-hosted Three.js Draco decoders in `public/draco/`.
 
 </details>
 
