@@ -2,8 +2,8 @@
   <img src="public/icon-192.png" alt="Phone 3D UI Studio icon" width="88" />
   <h1>Phone 3D UI Studio</h1>
   <p>
-    <strong>Interactive 3D iPhone UI showcase &amp; browser-playable Elastic Tray physics playground — plus a local Mac + ARKit 6DoF Pro mode.</strong><br />
-    Play solo on mobile, scan a QR code from desktop to drive the 3D phone live over WebRTC, or preview interactive 3D UI screens right in your browser.
+    <strong>Interactive 3D phone UI showcase in your browser — plus a local Mac + ARKit 6DoF Pro mode with Elastic Tray physics.</strong><br />
+    Scan a QR code from desktop to drive the 3D phone live over WebRTC, or preview interactive 3D UI screens right in your browser.
   </p>
 
   <p>
@@ -13,7 +13,7 @@
   <p>
     <a href="https://phone3d.popcornnn.xyz"><img src="https://img.shields.io/badge/Play_Online-phone3d.popcornnn.xyz-0D96F6?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Play Online at phone3d.popcornnn.xyz" /></a>
     <a href="https://github.com/Popcornnnnnnnn/phone-3d-ui-studio/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Popcornnnnnnnn/phone-3d-ui-studio/ci.yml?style=for-the-badge&label=CI" alt="CI status" /></a>
-    <a href="https://github.com/Popcornnnnnnnn/phone-3d-ui-studio/releases/tag/v0.2.1-alpha.1"><img src="https://img.shields.io/badge/Preview-v0.2.1--alpha.1-FF9F0A?style=for-the-badge" alt="Latest preview release" /></a>
+    <a href="https://github.com/Popcornnnnnnnn/phone-3d-ui-studio/releases/tag/v0.3.0-beta.1"><img src="https://img.shields.io/badge/Preview-v0.3.0--beta.1-FF9F0A?style=for-the-badge" alt="Latest preview release" /></a>
   </p>
 
   <p>
@@ -25,7 +25,7 @@
 
   <p>
     <a href="https://phone3d.popcornnn.xyz">Play Online</a> ·
-    <a href="#zero-install-online-web-playground">Web Playground</a> ·
+    <a href="#zero-install-online-studio">Online Studio</a> ·
     <a href="#spatial-interaction--in-motion">Spatial Demo</a> ·
     <a href="#local-arkit-6dof-pro--native-mac-preview">Local Pro Mode</a> ·
     <a href="#development-and-verification">Development</a>
@@ -34,15 +34,15 @@
 
 ---
 
-## Zero-install Online Web Playground
+## Zero-install Online Studio
 
 Open **[phone3d.popcornnn.xyz](https://phone3d.popcornnn.xyz)** directly in any modern browser — no Xcode or app install required:
 
-- **Desktop Online Playground (`Play Online`):** Drag the interactive **Tilt Pad** (or use Arrow/`WASD` + `Space` to toss, `B` to add a ball, `R` to reset) powered by **120 Hz Rapier WASM physics** (`shared/marbleWorld.mjs`) running entirely client-side.
-- **QR Phone Pairing (`?pair=<CODE>`):** Scan the on-screen QR code with any iPhone or Android browser to drive the desktop 3D phone via **3DoF gyroscope orientation** and **flick-to-toss acceleration** over an **unordered WebRTC DataChannel** (`phone3d-pose`, avoiding packet-loss HoL stalls) with automatic WebSocket relay fallback via `/api/room/:code`.
+- **Desktop 3D Stage:** Orbit, pan and zoom around the 3D phone, change its model and finish, and run the built-in demos entirely in your browser.
+- **QR Phone Pairing (`?pair=<CODE>`):** Scan the on-screen QR code with any iPhone or Android browser to drive the desktop 3D phone via **3DoF gyroscope orientation** and switch or control the built-in demos over an **unordered WebRTC DataChannel** (`phone3d-pose`, avoiding packet-loss HoL stalls) with automatic WebSocket relay fallback via `/api/room/:code`.
 - **Zero-PC-Install Live Screen P2P (L1 Companion Room Mode):** Prefer mirroring any real native iOS/Android app directly onto [phone3d.popcornnn.xyz](https://phone3d.popcornnn.xyz) without installing Node.js? Scan the exact same desktop **Pair Phone** QR code inside the [Android companion app](android/README.md) or iOS companion app to stream live full-screen WebRTC video + 60 Hz tabletop pose directly over LAN P2P.
-- **Realistic Open-Source 3D Models & Auto Device Adaptation:** Includes compressed **CC-BY 4.0** 3D hardware silhouettes (**iPhone 17 Pro / Pro Max**, **iPhone 17 / 16 / 16 Plus**, **iPhone 16 Pro / Pro Max**) plus a parametric **Android (Adaptive)** flagship shell. Paired phones report screen geometry and Android `userAgentData` / `Build.MODEL` hints via `web-device` to auto-match the 3D shell and physics dimensions, with a 1-click **Phone Model & Finish** switcher (**Obsidian**, **Silver**, **Natural**, **Deep Blue**, **Sage**, **Cosmic Orange**). See [3D Assets & Credits](docs/ASSETS.md).
-- **Phone-Only Solo Mode:** Mobile visitors opening the site directly get an immediate full-screen **Elastic Tray** playground with handheld gyro calibration, touch-drag fallback, Web Audio catch/drop feedback, and a **Pair Desktop** modal.
+- **Realistic Open-Source 3D Models & Auto Device Adaptation:** Includes compressed **CC-BY 4.0** 3D hardware silhouettes (**iPhone 17 Pro / Pro Max**, **iPhone 17 / 16 / 16 Plus**, **iPhone 16 Pro / Pro Max**) plus parametric **Pixel 9, Pixel 9 Pro and Pixel 9 Pro XL** shells and an adaptive fallback for other Android phones. Paired phones report screen geometry and Android `userAgentData` / `Build.MODEL` hints via `web-device` to auto-match the 3D shell and physics dimensions, with a 1-click **Phone Model & Finish** switcher (**Obsidian**, **Silver**, **Natural**, **Deep Blue**, **Sage**, **Cosmic Orange**). See [3D Assets & Credits](docs/ASSETS.md).
+- **On a Phone:** Opening the site directly shows the overview. Tap **Pair With Desktop** and enter the 6-character room code, or scan the desktop QR code to connect straight away.
 - **Interactive 3D UI Showcase (`3D Studio`):** Switch between 3 built-in real-time Canvas2D demo screens (**Audio Deck**, **Weather Card**, **Stack Cards** — controllable remotely from a paired phone), drop in a **Local MP4**, share any browser **Tab / Window** (`getDisplayMedia`) onto the 3D WebGL screen, or embed a **Web / Figma** prototype URL.
 
 ## Run locally or set up ARKit 6DoF Pro with your AI agent
@@ -64,7 +64,7 @@ npm run dev -- --host 0.0.0.0   # Local Vite server + /api/room/:code WebSocket 
 npm run build:public            # Builds dist/ (base /) and strips private public/local-assets/
 ```
 
-Cloudflare deployment uses single-origin **Workers Static Assets + Durable Object (`RoomRelay`)** configured in [`worker/wrangler.toml`](worker/wrangler.toml) and [`worker/src/index.ts`](worker/src/index.ts), with [`public/.assetsignore`](public/.assetsignore) excluding `local-assets/`. Processed public GLBs live in `public/models/` alongside self-hosted Three.js Draco decoders in `public/draco/`.
+Cloudflare deployment uses single-origin **Workers Static Assets + Durable Object (`RoomRelay`)** implemented in [`worker/src/index.ts`](worker/src/index.ts). Wrangler reads [`wrangler.toml`](wrangler.toml) from the repository root or [`worker/wrangler.toml`](worker/wrangler.toml) from the Worker directory. Both serve the same build, with [`public/.assetsignore`](public/.assetsignore) excluding `local-assets/`. Processed public GLBs live in `public/models/` alongside self-hosted Three.js Draco decoders in `public/draco/`.
 
 </details>
 
@@ -76,7 +76,7 @@ Bundled iPhone silhouettes are adapted under [CC-BY 4.0](https://creativecommons
 
 ## Spatial interaction — in motion
 
-A preview of the **S2.1 Elastic Tray** experience: lift the tray to toss a ball off the screen, move or tilt to catch it, and tap **Add ball** after a miss.
+A preview of the **S2.1 Elastic Tray** experience in the local ARKit Pro mode: lift the tray to toss a ball off the screen, move or tilt to catch it, and tap **Add ball** after a miss.
 
 ![Scripted S2.1 demo: a gentle lift tosses one ball, which returns to the tray through a physical collision.](docs/media/toss-and-catch.gif)
 

@@ -98,6 +98,9 @@ export const PHONE_PROFILES = Object.freeze({
     displayPixels: { width: 1320, height: 2868 },
     specification: 'https://support.apple.com/en-us/121032',
   }),
+  'pixel-9': pixelProfile('pixel-9', 'Pixel 9', 72, 152.8, 1080, 2424, 422),
+  'pixel-9-pro': pixelProfile('pixel-9-pro', 'Pixel 9 Pro', 72, 152.8, 1280, 2856, 495),
+  'pixel-9-pro-xl': pixelProfile('pixel-9-pro-xl', 'Pixel 9 Pro XL', 76.6, 162.8, 1344, 2992, 486),
   'android-adaptive': Object.freeze({
     id: 'android-adaptive',
     name: 'Android (Adaptive)',
@@ -108,6 +111,16 @@ export const PHONE_PROFILES = Object.freeze({
     specification: 'https://phone3d.popcornnn.xyz/',
   }),
 })
+
+// Google's nominal PPI gives the rectangular active area before corner rounding.
+function pixelProfile(id, name, width, height, pxWidth, pxHeight, ppi) {
+  return Object.freeze({
+    id, name, deviceModel: name, bodyMm: { width, height, depth: 8.5 },
+    displayMm: { width: pxWidth * 25.4 / ppi, height: pxHeight * 25.4 / ppi },
+    displayPixels: { width: pxWidth, height: pxHeight },
+    specification: 'https://support.google.com/pixelphone/answer/7158570',
+  })
+}
 
 export const DEFAULT_PHONE_PROFILE = PHONE_PROFILES['iphone-17']
 

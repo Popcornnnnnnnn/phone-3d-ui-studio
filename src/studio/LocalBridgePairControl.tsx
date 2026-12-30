@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { useI18n } from '../i18n'
 import { NativeDialog } from '../webplay/NativeDialog'
 import { QrCodeSvg } from '../webplay/QrCodeSvg'
 import { StudioSelect } from '../workspace/StudioSelect'
@@ -18,6 +19,8 @@ interface BridgePairingPayload {
 }
 
 export function LocalBridgePairControl() {
+  const { locale, t } = useI18n()
+  const zh = locale === 'zh'
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -46,15 +49,16 @@ export function LocalBridgePairControl() {
       setSelectedIndex(0)
     } catch (err) {
       setPayload(null)
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : ''
       setError(
-        err instanceof Error && err.message
-          ? `Could not reach the local bridge (${err.message}). Run npm start or npm run bridge locally first.`
-          : 'Could not reach the local bridge. Run npm start or npm run bridge locally first.',
+        zh
+          ? `无法连接本地桥接服务${detail}。请先在电脑终端运行 npm start 或 npm run bridge。`
+          : `Could not reach the local bridge${detail}. Run npm start or npm run bridge locally first.`,
       )
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [zh])
 
   const openDialog = useCallback(() => {
     setOpen(true)
@@ -83,32 +87,35 @@ export function LocalBridgePairControl() {
         type="button"
         onClick={openDialog}
       >
-        Pair Local Phone (QR / USB)
+        {locale === 'zh' ? '本地桥接配对（局域网扫码 / USB）' : 'Pair Local Phone (QR / USB)'}
       </button>
 
       <NativeDialog
         open={open}
-        title="Pair Local Phone (Wi-Fi QR or USB)"
+        title={zh ? '本地桥接配对（Wi-Fi 扫码 / USB）' : 'Pair Local Phone (Wi-Fi QR or USB)'}
+        className="local-bridge-dialog"
         onClose={() => setOpen(false)}
       >
-        {loading && <p>Querying local bridge pairing endpoints…</p>}
+        {loading && <p>{zh ? '正在查询本地桥接配对地址…' : 'Querying local bridge pairing endpoints…'}</p>}
         {error && <p role="alert">{error}</p>}
         {selectedEndpoint ? (
           <>
             <p>
-              Scan with the iPhone or Android companion app on the same Wi-Fi network, or connect Android over USB.
+              {zh
+                ? '使用同一 Wi-Fi 下的 iPhone 或 Android 伴侣 App 扫码，或通过 USB 数据线连接 Android。'
+                : 'Scan with the iPhone or Android companion app on the same Wi-Fi network, or connect Android over USB.'}
             </p>
             {payload && payload.endpoints.length > 1 && (
               <div className="workspace-select-row">
-                <span>Interface</span>
+                <span>{zh ? '网卡接口' : 'Interface'}</span>
                 <StudioSelect
-                  ariaLabel="Interface"
+                  ariaLabel={zh ? '网卡接口' : 'Interface'}
                   variant="drawer"
                   align="right"
                   value={String(selectedIndex)}
                   options={payload.endpoints.map((ep, idx) => ({
                     value: String(idx),
-                    label: `${ep.name} · ${ep.url}`,
+                    label: `${ep.name} · ${ep.url.replace(/^wss?:\/\//, '').replace(/\/$/, '')}`,
                   }))}
                   onChange={(value) => setSelectedIndex(Number(value))}
                 />
@@ -118,36 +125,44 @@ export function LocalBridgePairControl() {
               <QrCodeSvg
                 value={selectedEndpoint.pairingURL}
                 size={200}
-                label="Local bridge QR pairing code"
+                label={zh ? '本地桥接配对二维码' : 'Local bridge QR pairing code'}
               />
               <code>{selectedEndpoint.url}</code>
             </div>
-            <p className="source-description">
-              Android USB: <code>{adbCommand}</code>
-            </p>
+            <div className="experience-guide-cmd local-bridge-cmd">
+              <span>{zh ? 'Android USB 有线连接：' : 'Android USB command:'}</span>
+              <code>{adbCommand}</code>
+            </div>
           </>
         ) : (
           !loading &&
           !error && (
             <p>
-              No non-loopback LAN IPv4 interface found. Connect via USB: <code>{adbCommand}</code>
+              {zh
+                ? '未检测到非回环局域网 IPv4 地址，请通过 USB 连接：'
+                : 'No non-loopback LAN IPv4 interface found. Connect via USB: '}
+              <code>{adbCommand}</code>
             </p>
           )
         )}
         <div className="webplay-dialog-actions">
           {selectedEndpoint && (
             <button type="button" onClick={() => void copyText('url', selectedEndpoint.url)}>
-              {copiedKey === 'url' ? 'Copied WS URL' : 'Copy WS URL'}
+              {copiedKey === 'url'
+                ? (zh ? '已复制 WS 地址' : 'Copied WS URL')
+                : (zh ? '复制 WS 地址' : 'Copy WS URL')}
             </button>
           )}
           <button type="button" onClick={() => void copyText('adb', adbCommand)}>
-            {copiedKey === 'adb' ? 'Copied adb command' : 'Copy adb reverse'}
+            {copiedKey === 'adb'
+              ? (zh ? '已复制 adb 命令' : 'Copied adb command')
+              : (zh ? '复制 adb reverse' : 'Copy adb reverse')}
           </button>
           <button type="button" onClick={() => void loadPairing()}>
-            Refresh
+            {zh ? '刷新' : 'Refresh'}
           </button>
-          <button type="button" autoFocus onClick={() => setOpen(false)}>
-            Done
+          <button type="button" className="pair-dialog-done" autoFocus onClick={() => setOpen(false)}>
+            {t.done}
           </button>
         </div>
       </NativeDialog>

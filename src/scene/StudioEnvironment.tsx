@@ -13,6 +13,7 @@ import {
   Color,
   NormalBlending,
   Vector2,
+  type Mesh,
   type ShaderMaterial,
 } from 'three'
 import { STUDIO_FLOOR_Y } from '../model/iphone17'
@@ -24,6 +25,12 @@ import {
   type ObservatoryMeteorEvent,
 } from './observatoryStarfield'
 
+export interface StudioFootprintPoint {
+  x: number
+  y: number
+  z: number
+}
+
 interface StudioEnvironmentProps {
   preset: StudioPreset
   ambientMotion: boolean
@@ -31,6 +38,8 @@ interface StudioEnvironmentProps {
   showGrid: boolean
   showAxes: boolean
   showShadows: boolean
+  guideOffsetX?: number
+  footprintPosRef?: RefObject<StudioFootprintPoint>
 }
 
 interface EnvironmentMotionState {
@@ -527,7 +536,16 @@ function ObservatoryStarfield({
   )
 }
 
-function StudioFootprint({ preset }: { preset: StudioPreset }) {
+function StudioFootprint({
+  preset,
+  guideOffsetX = 0,
+  footprintPosRef,
+}: {
+  preset: StudioPreset
+  guideOffsetX?: number
+  footprintPosRef?: RefObject<StudioFootprintPoint>
+}) {
+  const meshRef = useRef<Mesh>(null)
   const uniforms = useMemo(
     () => ({
       uShadow: { value: new Color(preset.shadow) },
@@ -536,9 +554,25 @@ function StudioFootprint({ preset }: { preset: StudioPreset }) {
     [preset.fillColor, preset.shadow],
   )
 
+  useFrame(() => {
+    const mesh = meshRef.current
+    if (!mesh) return
+    if (footprintPosRef?.current) {
+      const pos = footprintPosRef.current
+      const lift = Math.max(0, pos.y - 0.08)
+      const s = 1 + lift * 0.42
+      mesh.position.set(pos.x, STUDIO_FLOOR_Y + 0.006, pos.z)
+      mesh.scale.set(3.05 * s, 4.3 * s, 1)
+    } else {
+      mesh.position.set(guideOffsetX, STUDIO_FLOOR_Y + 0.006, 0)
+      mesh.scale.set(3.05, 4.3, 1)
+    }
+  })
+
   return (
     <mesh
-      position={[0, STUDIO_FLOOR_Y + 0.006, 0]}
+      ref={meshRef}
+      position={[guideOffsetX, STUDIO_FLOOR_Y + 0.006, 0]}
       rotation={[-Math.PI / 2, 0, 0]}
       scale={[3.05, 4.3, 1]}
       renderOrder={-1}
@@ -558,31 +592,34 @@ function StudioFootprint({ preset }: { preset: StudioPreset }) {
 function SpatialGuides({
   showGrid,
   showAxes,
-}: Pick<StudioEnvironmentProps, 'showGrid' | 'showAxes'>) {
+  guideOffsetX = 0,
+}: Pick<StudioEnvironmentProps, 'showGrid' | 'showAxes' | 'guideOffsetX'>) {
+  const { colorScheme } = useAppearance()
+  const isDark = colorScheme === 'dark'
   const guideY = STUDIO_FLOOR_Y + 0.014
 
   return (
     <>
       {showGrid && (
         <Grid
-          position={[0, guideY, 0]}
+          position={[guideOffsetX, guideY, 0]}
           args={[12, 12]}
-          cellColor="#62758a"
+          cellColor={isDark ? '#496584' : '#4f647d'}
           cellSize={0.25}
           cellThickness={0.36}
           fadeDistance={7}
           fadeStrength={1.75}
           infiniteGrid
-          sectionColor="#7892aa"
+          sectionColor={isDark ? '#7ba4cf' : '#334a66'}
           sectionSize={1}
           sectionThickness={0.58}
         />
       )}
       {showAxes && (
-        <group position={[0, guideY + 0.006, 0]}>
-          <Line color="#a26f78" lineWidth={1.1} points={[[0, 0, 0], [1.1, 0, 0]]} />
-          <Line color="#6f9984" lineWidth={1.1} points={[[0, 0, 0], [0, 1.1, 0]]} />
-          <Line color="#6f8fae" lineWidth={1.1} points={[[0, 0, 0], [0, 0, 1.1]]} />
+        <group position={[guideOffsetX, guideY + 0.006, 0]}>
+          <Line color={isDark ? '#d98693' : '#b24b5b'} lineWidth={1.2} points={[[0, 0, 0], [1.1, 0, 0]]} />
+          <Line color={isDark ? '#7dc9a1' : '#2f7f58'} lineWidth={1.2} points={[[0, 0, 0], [0, 1.1, 0]]} />
+          <Line color={isDark ? '#7db6eb' : '#2f6aa8'} lineWidth={1.2} points={[[0, 0, 0], [0, 0, 1.1]]} />
         </group>
       )}
     </>
@@ -848,7 +885,7 @@ function GlacialMistParticles({
   )
 }
 
-function GlacialStageReticle() {
+function GlacialStageReticle({ offsetX = 0 }: { offsetX?: number }) {
   const { colorScheme } = useAppearance()
   const isDark = colorScheme === 'dark'
   const lineColor = isDark ? '#7da2d4' : '#ffffff'
@@ -874,7 +911,7 @@ function GlacialStageReticle() {
   const tickEnd = tickStart + tickLength
 
   return (
-    <group position={[0, STUDIO_FLOOR_Y + 0.004, 0]}>
+    <group position={[offsetX, STUDIO_FLOOR_Y + 0.004, 0]}>
       <Line color={lineColor} lineWidth={1} opacity={lineOpacity} transparent points={innerRingPoints} />
       <Line color={lineColor} lineWidth={1} opacity={lineOpacity * 0.65} transparent points={outerRingPoints} />
       <Line color={lineColor} lineWidth={1} opacity={lineOpacity} transparent points={[[tickStart, 0, 0], [tickEnd, 0, 0]]} />
@@ -936,7 +973,7 @@ export function StudioEnvironment(props: StudioEnvironmentProps) {
             interactingRef={props.interactingRef}
             motionStateRef={motionStateRef}
           />
-          <GlacialStageReticle />
+          <GlacialStageReticle offsetX={props.guideOffsetX} />
         </>
       ) : (
         <>
@@ -985,8 +1022,18 @@ export function StudioEnvironment(props: StudioEnvironmentProps) {
           />
         </>
       )}
-      {props.showShadows && <StudioFootprint preset={props.preset} />}
-      <SpatialGuides showGrid={props.showGrid} showAxes={props.showAxes} />
+      {props.showShadows && (
+        <StudioFootprint
+          preset={props.preset}
+          guideOffsetX={props.guideOffsetX}
+          footprintPosRef={props.footprintPosRef}
+        />
+      )}
+      <SpatialGuides
+        showGrid={props.showGrid}
+        showAxes={props.showAxes}
+        guideOffsetX={props.guideOffsetX}
+      />
     </>
   )
 }

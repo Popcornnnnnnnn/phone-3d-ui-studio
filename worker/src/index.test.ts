@@ -156,12 +156,31 @@ describe('RoomRelay Durable Object', () => {
     ctx.removeSocket(desktop1)
     expect(phone.parsedSent()).toHaveLength(2)
 
-    // Active desktop2 messages still relay cleanly to phone
+    // Active desktop2 messages (including peer-ping/peer-pong RTT probes) relay cleanly to phone
     await relay.webSocketMessage(
       desktop2 as unknown as CfWebSocket,
       JSON.stringify({ type: 'web-action', action: 'add-ball' }),
     )
     expect(phone.parsedSent().at(-1)).toEqual({ type: 'web-action', action: 'add-ball' })
+
+    await relay.webSocketMessage(
+      desktop2 as unknown as CfWebSocket,
+      JSON.stringify({ type: 'peer-ping', atMs: 555 }),
+    )
+    expect(phone.parsedSent().at(-1)).toEqual({ type: 'peer-ping', atMs: 555 })
+
+    await relay.webSocketMessage(
+      phone as unknown as CfWebSocket,
+      JSON.stringify({ type: 'peer-pong', atMs: 555 }),
+    )
+    expect(desktop2.parsedSent().at(-1)).toEqual({ type: 'peer-pong', atMs: 555 })
+
+    // Superseded desktop1 cannot relay peer-ping either
+    await relay.webSocketMessage(
+      desktop1 as unknown as CfWebSocket,
+      JSON.stringify({ type: 'peer-ping', atMs: 777 }),
+    )
+    expect(phone.parsedSent().some((m) => m.atMs === 777)).toBe(false)
   })
 
   it('survives hibernation when superseded close fires on a fresh RoomRelay instance', async () => {

@@ -71,6 +71,8 @@ export type WebPlaySignalMessage =
   | { type: 'rtc-ice'; candidate: RTCIceCandidateInit }
   | { type: 'ping'; atMs: number }
   | { type: 'pong'; atMs: number }
+  | { type: 'peer-ping'; atMs: number }
+  | { type: 'peer-pong'; atMs: number }
   | { type: 'room-error'; code: string; message: string }
 
 export const ROOM_CODE_ALPHABET: string

@@ -39,6 +39,8 @@ const RELAYED_TYPES = new Set([
   'rtc-offer',
   'rtc-answer',
   'rtc-ice',
+  'peer-ping',
+  'peer-pong',
   'web-pose',
   'web-action',
   'web-ui-event',

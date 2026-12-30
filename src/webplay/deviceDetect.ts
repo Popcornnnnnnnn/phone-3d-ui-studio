@@ -18,7 +18,7 @@ export interface InferredPhoneMatch {
   profileId: PhoneProfileId
   profile: PhoneProfile
   label: string
-  confidence: 'exact-screen' | 'cohort' | 'adaptive' | 'fallback'
+  confidence: 'exact-model' | 'exact-screen' | 'cohort' | 'adaptive' | 'fallback'
 }
 
 interface NavigatorUAData {
@@ -83,6 +83,11 @@ export function inferPhoneFromDeviceInfo(info: DetectedDeviceInfo): InferredPhon
 
   if (info.platform === 'android') {
     const label = info.modelHint?.trim() || 'Android Phone'
+    const model = label.toLowerCase().replace(/^google\s+/, '').replace(/\s+/g, '-')
+    if (model === 'pixel-9' || model === 'pixel-9-pro' || model === 'pixel-9-pro-xl') {
+      const profile = phoneProfile(model)
+      return { profileId: model, profile, label: profile.name, confidence: 'exact-model' }
+    }
     const profile = createAdaptiveAndroidProfile({
       screenWidth: shortSide,
       screenHeight: longSide,
@@ -103,6 +108,11 @@ export function inferPhoneFromDeviceInfo(info: DetectedDeviceInfo): InferredPhon
     label: 'Default reference (iPhone 17)',
     confidence: 'fallback',
   }
+}
+
+/** Uses the short side so a phone stays a phone in landscape and tablets do not match. */
+export function isPhoneViewport(coarsePointer: boolean, width: number, height: number): boolean {
+  return coarsePointer && Math.min(width, height) <= 640
 }
 
 export async function detectLocalDeviceInfo(): Promise<DetectedDeviceInfo> {

@@ -300,6 +300,10 @@ class ScreenMirrorService : Service() {
         rawFrameSocket = frameSocket
 
         val poseSocket = PoseWebSocketClient(
+            deviceModel = when (Build.MODEL) {
+                "Pixel 9", "Pixel 9 Pro", "Pixel 9 Pro XL" -> Build.MODEL
+                else -> P3D1Protocol.DEFAULT_DEVICE_MODEL
+            },
             endpoint = endpoint,
             producerSessionId = producerSessionId,
             onStateChange = { state ->

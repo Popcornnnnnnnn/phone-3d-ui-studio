@@ -1,4 +1,4 @@
-export const title = "WebPlay Room Relay and P2P Takeover Lifecycle";
+export const title = "WebPlay Room Relay, P2P Retry, and Takeover Lifecycle";
 
 export const colors = {
   paired: "teal",
@@ -25,6 +25,7 @@ const hasViolation = (v) => {
   const staleRelay = Boolean(v.staleMsgRelayed);
   const staleOffer = Boolean(v.staleOfferSent);
   const dupPeerLeft = v.peerLeftEvents > 1;
+  const staleRelayRtt = Boolean(v.staleRelayPongAccepted);
   return {
     splitBrain,
     staleP2P,
@@ -32,17 +33,19 @@ const hasViolation = (v) => {
     staleRelay,
     staleOffer,
     dupPeerLeft,
+    staleRelayRtt,
   };
 };
 
 export const state = (v) => {
   const b = hasViolation(v);
   if (b.splitBrain) return "Split-brain peer-left while Desktop 2 active";
-  if (b.staleP2P) return "Stale P2P DataChannel to evicted Desktop 1";
+  if (b.staleP2P) return "Stale or phantom P2P state";
   if (b.reconnectStorm) return "Desktop 1 4001 reconnect storm";
   if (b.staleRelay) return "Superseded socket relayed late message";
   if (b.staleOffer) return "Stale WebRTC offer sent after teardown";
   if (b.dupPeerLeft) return "Duplicate peer-left emitted to Phone";
+  if (b.staleRelayRtt) return "Stale relay peer-pong accepted in P2P";
 
   if (v.activeDesktop === "d1") {
     return "Paired P2P with Desktop 1";
@@ -53,6 +56,9 @@ export const state = (v) => {
       return "Desktop 2 active, takeover notice in flight";
     }
     if (v.phoneStatus === "paired-p2p") {
+      if (v.d2OfferState === "creating" || v.d2OfferState === "sent") {
+        return "Desktop 2 retrying P2P, Phone draining old link";
+      }
       return "Paired P2P with Desktop 2";
     }
     if (v.d2OfferState === "sent") {
@@ -81,11 +87,12 @@ export const group = (v) => {
     b.reconnectStorm ||
     b.staleRelay ||
     b.staleOffer ||
-    b.dupPeerLeft
+    b.dupPeerLeft ||
+    b.staleRelayRtt
   ) {
     return "broken";
   }
-  if (v.activeDesktop === "d1" || v.phoneStatus === "paired-p2p") {
+  if (v.activeDesktop === "d1" || (v.phoneStatus === "paired-p2p" && v.d2OfferState === "open")) {
     return "paired";
   }
   if (v.activeDesktop === "d2") {
@@ -118,6 +125,18 @@ export const step = (action, from, to) => {
       return "Desktop 2 sends WebRTC offer";
     case "PhoneOpensP2PWithD2":
       return "Phone opens P2P with Desktop 2";
+    case "Desktop2IceFallbackOrRetry":
+      return "Desktop 2 falls back / retries P2P";
+    case "PhoneAcceptsRetryOffer":
+      return "Phone accepts retry offer and drops old P2P";
+    case "PhoneIceFallbackToRelay":
+      return "Phone ICE fails / falls back to relay";
+    case "RelayPeerPingSent":
+      return "relay peer-ping probe sent";
+    case "RelayPeerPongHandled":
+      return to?.staleRelayPongAccepted
+        ? "stale relay peer-pong accepted in P2P"
+        : "relay peer-pong handled safely";
     case "Desktop2Errors":
       return "Desktop 2 socket errors (peer-left once)";
     case "Desktop2ClosesCleanly":

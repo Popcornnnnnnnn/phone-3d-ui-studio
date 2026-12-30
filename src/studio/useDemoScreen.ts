@@ -8,6 +8,15 @@ import type { SharedRoomController } from '../webplay/useSharedRoom'
 
 export function useDemoScreen(active: boolean, sharedRoom?: SharedRoomController) {
   const [renderer] = useState(() => new DemoScreenRenderer())
+  const [height, setHeight] = useState(renderer.media.height)
+  const media = useMemo(() => ({
+    ...renderer.media,
+    height,
+    fitDisplay(aspect: number) {
+      renderer.media.fitDisplay?.(aspect)
+      setHeight(renderer.media.height)
+    },
+  }), [renderer, height])
   const [demoState, setDemoState] = useState<DemoScreenState>(INITIAL_DEMO_STATE)
 
   useEffect(() => {
@@ -51,10 +60,10 @@ export function useDemoScreen(active: boolean, sharedRoom?: SharedRoomController
 
   return useMemo(
     () => ({
-      media: renderer.media,
+      media,
       demoState,
       dispatchControl,
     }),
-    [demoState, dispatchControl, renderer.media],
+    [demoState, dispatchControl, media],
   )
 }

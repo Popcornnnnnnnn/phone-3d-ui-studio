@@ -157,6 +157,9 @@ const PROFILE_TO_PUBLIC_GLB: Record<PhoneProfileId, PublicPhoneGlbId | null> = {
   'iphone-16-plus': 'iphone-16',
   'iphone-16-pro': 'iphone-16-pro',
   'iphone-16-pro-max': 'iphone-16-pro',
+  'pixel-9': null,
+  'pixel-9-pro': null,
+  'pixel-9-pro-xl': null,
   'android-adaptive': null,
 }
 
@@ -210,6 +213,19 @@ export function fittedPhoneDisplayMetrics(profile: PhoneProfile): FittedPhoneDis
     }
   }
 
+  if (profile.id.startsWith('pixel-')) {
+    const displayWidth = millimetersToScene(profile.displayMm.width)
+    const displayHeight = millimetersToScene(profile.displayMm.height)
+    return {
+      bodyWidth, bodyHeight, bodyDepth,
+      bezelWidth: bodyWidth * 0.958, bezelHeight: bodyHeight * 0.98,
+      bezelCornerRadius: bodyWidth * 0.153,
+      displayWidth, displayHeight,
+      displayCornerRadius: bodyWidth * 0.125,
+      islandOffsetFromTop: millimetersToScene(5.2),
+    }
+  }
+
   if (profile.id === 'android-adaptive') {
     const bezelWidth = bodyWidth * 0.976
     const bezelHeight = bodyHeight * 0.986
@@ -245,6 +261,31 @@ export function fittedPhoneDisplayMetrics(profile: PhoneProfile): FittedPhoneDis
     displayCornerRadius: Math.min(displayWidth, displayHeight) * 0.155,
     islandOffsetFromTop: millimetersToScene(5.4),
   }
+}
+
+// Only redrawable studio demos use edge-to-edge glass. Keep the measured
+// display and the capture aspect intact for video, mirroring and physics.
+export function demoDisplayMetrics(profile: PhoneProfile): FittedPhoneDisplayMetrics {
+  const base = fittedPhoneDisplayMetrics(profile)
+  const { bodyWidth, bodyHeight } = base
+  const rim = millimetersToScene(0.55)
+  const inset = millimetersToScene(0.95)
+  const outerRadius = profile.id.startsWith('pixel-') || profile.id === 'android-adaptive'
+    ? androidFrameRadius(profile.id, bodyWidth)
+    : base.bezelCornerRadius + (bodyWidth - base.bezelWidth) / 2
+  return {
+    ...base,
+    bezelWidth: bodyWidth - 2 * rim,
+    bezelHeight: bodyHeight - 2 * rim,
+    bezelCornerRadius: outerRadius - rim,
+    displayWidth: bodyWidth - 2 * inset,
+    displayHeight: bodyHeight - 2 * inset,
+    displayCornerRadius: outerRadius - inset,
+  }
+}
+
+export function androidFrameRadius(profileId: string, bodyWidth: number) {
+  return bodyWidth * (profileId.startsWith('pixel-') ? 0.168 : 0.115)
 }
 
 export function publicPhoneGlbUrl(asset: PublicPhoneAssetSpec): string {

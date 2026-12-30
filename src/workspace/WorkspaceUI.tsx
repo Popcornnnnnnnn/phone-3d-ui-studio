@@ -63,13 +63,14 @@ export function WorkspaceInspector({
 }
 
 export function WorkspaceConnection({ description, status, nextStep }: { description: string; status?: string; nextStep?: string }) {
+  const { locale } = useI18n()
   const desktop = document.documentElement.dataset.desktop === 'true'
   return <section className="workspace-connection">
-    <div className="workspace-connection-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="7" y="2" width="10" height="20" rx="3" /><path d="M10 5h4M10 19h4M3 8c-1.5 2-1.5 6 0 8M21 8c1.5 2 1.5 6 0 8" strokeLinecap="round" /></svg><h2>Connect your iPhone</h2></div>
+    <div className="workspace-connection-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="7" y="2" width="10" height="20" rx="3" /><path d="M10 5h4M10 19h4M3 8c-1.5 2-1.5 6 0 8M21 8c1.5 2 1.5 6 0 8" strokeLinecap="round" /></svg><h2>{locale === 'zh' ? '连接真机伴侣端' : 'Connect your phone'}</h2></div>
     <p>{description}</p>
     {status && <p role="status"><strong>{status}</strong>{nextStep && <> · {nextStep}</>}</p>}
-    {desktop && <button className="workspace-primary" onClick={() => window.webkit?.messageHandlers?.studio?.postMessage('connect-phone')}>Connect iPhone</button>}
-    <span className="workspace-connection-footnote">Same Wi-Fi · no cable needed</span>
+    {desktop && <button className="workspace-primary" onClick={() => window.webkit?.messageHandlers?.studio?.postMessage('connect-phone')}>{locale === 'zh' ? '连接 iPhone' : 'Connect iPhone'}</button>}
+    <span className="workspace-connection-footnote">{locale === 'zh' ? '同局域网 Wi-Fi 或 USB 数据线' : 'Same Wi-Fi · or USB cable'}</span>
   </section>
 }
 

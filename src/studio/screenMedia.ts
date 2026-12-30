@@ -16,6 +16,8 @@ export interface VideoScreenMedia extends ScreenMediaBase {
 export interface TextureScreenMedia extends ScreenMediaBase {
   kind: 'texture'
   texture: Texture
+  // Procedural content can redraw at the actual mesh aspect, including fallback shells.
+  fitDisplay?: (aspect: number) => void
 }
 
 export type ScreenMedia = TextureScreenMedia | VideoScreenMedia
@@ -59,4 +61,9 @@ export function getContainMapping(
   }
 
   return { contentScale, sourceAspect, targetAspect }
+}
+
+export function screenContentScale(media: ScreenMedia, targetAspect: number) {
+  if (media.kind === 'texture' && media.fitDisplay) return [1, 1] as const
+  return getContainMapping(media.width, media.height, targetAspect).contentScale
 }

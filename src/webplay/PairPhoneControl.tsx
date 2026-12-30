@@ -8,15 +8,15 @@ import type { SharedRoomController } from './useSharedRoom'
 export function PairPhoneControl({
   sharedRoom,
   className = '',
-  activeMode = 'showcase',
   open: controlledOpen,
   onOpenChange,
+  onOpenExploreMore,
 }: {
   sharedRoom: SharedRoomController
   className?: string
-  activeMode?: 'showcase' | 'webplay'
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  onOpenExploreMore?: () => void
 }) {
   const { locale, t } = useI18n()
   const [internalOpen, setInternalOpen] = useState(false)
@@ -32,11 +32,14 @@ export function PairPhoneControl({
   )
 
   const [copied, setCopied] = useState(false)
+  const [retrying, setRetrying] = useState(false)
   const copyTimerRef = useRef<number | null>(null)
+  const retryTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+      if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current)
     }
   }, [])
 
@@ -67,7 +70,18 @@ export function PairPhoneControl({
     }
   }, [pairUrl])
 
+  const handleRetryP2P = useCallback(() => {
+    const started = sharedRoom.retryP2P()
+    if (!started) return
+    setRetrying(true)
+    if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current)
+    retryTimerRef.current = window.setTimeout(() => setRetrying(false), 2400)
+  }, [sharedRoom])
+
   const isConnected = sharedRoom.paired
+  const isP2P = sharedRoom.status === 'paired-p2p'
+  const isRelay = sharedRoom.status === 'paired-relay'
+  const isRetrying = retrying && !isP2P
   const hasError =
     sharedRoom.status === 'replaced' ||
     sharedRoom.status === 'unavailable' ||
@@ -79,15 +93,17 @@ export function PairPhoneControl({
       : sharedRoom.peerDevice?.platform === 'android'
         ? 'Android'
         : null
+  const rttBadge =
+    isConnected && sharedRoom.rttMs !== null ? `${Math.max(1, sharedRoom.rttMs)} ms` : null
 
   const buttonLabel = isConnected
-    ? sharedRoom.status === 'paired-p2p'
+    ? isP2P
       ? t.pairedP2P
       : t.pairedRelay
     : t.pairPhone
 
   const statusText = isConnected
-    ? `${sharedRoom.status === 'paired-p2p' ? t.pairStatusConnectedP2P : t.pairStatusConnectedRelay}${peerLabel ? ` · ${peerLabel.toUpperCase()}` : ''}`
+    ? `${isP2P ? t.pairStatusConnectedP2P : t.pairStatusConnectedRelay}${peerLabel ? ` · ${peerLabel.toUpperCase()}` : ''}${rttBadge ? ` · ${rttBadge}` : ''}`
     : sharedRoom.status === 'replaced'
       ? t.pairStatusReplaced
       : sharedRoom.status === 'unavailable'
@@ -105,6 +121,7 @@ export function PairPhoneControl({
         className={
           'webplay-glass-pill igloo-bracket-btn pair-cta-btn' +
           (isConnected ? ' is-paired' : '') +
+          (isRelay ? ' is-relay' : '') +
           (className ? ` ${className}` : '')
         }
         aria-expanded={qrOpen}
@@ -113,12 +130,14 @@ export function PairPhoneControl({
         <span
           className={
             'webplay-status-dot' +
-            (isConnected ? ' is-paired' : ' pair-cta-pulse')
+            (isConnected ? (isRelay ? ' is-relay' : ' is-paired') : ' pair-cta-pulse')
           }
           aria-hidden="true"
         />
         <span>{buttonLabel}</span>
-        <code className="webplay-code-chip">{formatRoomCode(sharedRoom.roomCode)}</code>
+        <code className="webplay-code-chip">
+          {rttBadge ?? formatRoomCode(sharedRoom.roomCode)}
+        </code>
       </button>
 
       <NativeDialog
@@ -130,60 +149,117 @@ export function PairPhoneControl({
         <div
           className={
             'pair-guide-banner' +
-            (isConnected ? ' is-paired' : hasError ? ' is-error' : '')
+            (isP2P ? ' is-paired' : isRelay ? ' is-relay' : hasError ? ' is-error' : '')
           }
           role="status"
         >
           <span
-            className={'webplay-status-dot' + (isConnected ? ' is-paired' : !hasError ? ' pair-cta-pulse' : '')}
+            className={
+              'webplay-status-dot' +
+              (isP2P ? ' is-paired' : isRelay ? ' is-relay' : !hasError ? ' pair-cta-pulse' : '')
+            }
             aria-hidden="true"
           />
           <span>{statusText}</span>
         </div>
 
-        <ol className="pair-guide-stepper" aria-label="Pairing steps">
-          <li className={isConnected ? 'is-done' : 'is-active'}>{t.pairStep1}</li>
-          <li className={isConnected ? 'is-done' : ''}>{t.pairStep2}</li>
-          <li className={isConnected ? 'is-done' : ''}>{t.pairStep3}</li>
-        </ol>
+        {isRelay && (
+          <div className="pair-relay-notice" role="note">
+            <div className="pair-relay-notice-head">
+              <strong>{t.relayExplainTitle}</strong>
+              <button
+                type="button"
+                className="pair-relay-retry-btn"
+                disabled={isRetrying}
+                onClick={handleRetryP2P}
+              >
+                {isRetrying ? t.retryingP2P : t.retryP2PBtn}
+              </button>
+            </div>
+            <p>{t.relayExplainBody}</p>
+          </div>
+        )}
 
-        <div className="pair-guide-grid">
-          <div className="pair-guide-qr-col">
-            <div className="webplay-dialog-qr">
-              <QrCodeSvg value={pairUrl} size={184} label={t.pairQrLabel} />
+        {isP2P && (
+          <p className="pair-p2p-ok-note">{t.p2pDirectNote}</p>
+        )}
+
+        {isConnected ? (
+          <div className="pair-connected-compact">
+            <div className="webplay-dialog-qr pair-compact-qr">
+              <QrCodeSvg value={pairUrl} size={112} label={t.pairQrLabel} />
               <div className="webplay-room-code">{formatRoomCode(sharedRoom.roomCode)}</div>
             </div>
-            <p className="pair-guide-caption">{t.pairCaption}</p>
+            <div className="pair-connected-meta">
+              <p>{t.pairConnectedSwapHint}</p>
+              <p className="pair-guide-caption">{t.pairCaption}</p>
+              {isLoopbackHost && (
+                <p className="pair-guide-loopback">
+                  <strong>{t.pairLoopbackTitle}</strong> {t.pairLoopbackBodyA}{' '}
+                  <code>{window.location.hostname}</code> {t.pairLoopbackBodyB}
+                </p>
+              )}
+            </div>
           </div>
-
-          <div className="pair-guide-steps-col">
-            <h2 className="pair-guide-subhead">{t.pairHowTo}</h2>
-            <ol className="pair-guide-steps">
-              <li>
-                <strong>{t.pairGuide1Title}</strong>
-                <span>{t.pairGuide1Body}</span>
-              </li>
-              <li>
-                <strong>{t.pairGuide2Title}</strong>
-                <span>{t.pairGuide2Body}</span>
-              </li>
-              <li>
-                <strong>{t.pairGuide3Title}</strong>
-                <span>
-                  {activeMode === 'webplay'
-                    ? t.pairGuide3BodyTray
-                    : t.pairGuide3BodyShowcase}
-                </span>
-              </li>
+        ) : (
+          <>
+            <ol className="pair-guide-stepper" aria-label="Pairing steps">
+              <li className="is-active">{t.pairStep1}</li>
+              <li>{t.pairStep2}</li>
+              <li>{t.pairStep3}</li>
             </ol>
-            {isLoopbackHost && (
-              <p className="pair-guide-loopback">
-                <strong>{t.pairLoopbackTitle}</strong> {t.pairLoopbackBodyA}{' '}
-                <code>{window.location.hostname}</code> {t.pairLoopbackBodyB}
-              </p>
-            )}
+
+            <div className="pair-guide-grid">
+              <div className="pair-guide-qr-col">
+                <div className="webplay-dialog-qr">
+                  <QrCodeSvg value={pairUrl} size={172} label={t.pairQrLabel} />
+                  <div className="webplay-room-code">{formatRoomCode(sharedRoom.roomCode)}</div>
+                </div>
+                <p className="pair-guide-caption">{t.pairCaption}</p>
+              </div>
+
+              <div className="pair-guide-steps-col">
+                <h2 className="pair-guide-subhead">{t.pairHowTo}</h2>
+                <ol className="pair-guide-steps">
+                  <li>
+                    <strong>{t.pairGuide1Title}</strong>
+                    <span>{t.pairGuide1Body}</span>
+                  </li>
+                  <li>
+                    <strong>{t.pairGuide2Title}</strong>
+                    <span>{t.pairGuide2Body}</span>
+                  </li>
+                  <li>
+                    <strong>{t.pairGuide3Title}</strong>
+                    <span>{t.pairGuide3BodyShowcase}</span>
+                  </li>
+                </ol>
+                {isLoopbackHost && (
+                  <p className="pair-guide-loopback">
+                    <strong>{t.pairLoopbackTitle}</strong> {t.pairLoopbackBodyA}{' '}
+                    <code>{window.location.hostname}</code> {t.pairLoopbackBodyB}
+                  </p>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+
+        {onOpenExploreMore && (
+          <div className="pair-more-strip">
+            <span>{t.pairMoreTitle}</span>
+            <button
+              type="button"
+              className="pair-more-btn"
+              onClick={() => {
+                setQrOpen(false)
+                onOpenExploreMore()
+              }}
+            >
+              {t.pairMoreAction}
+            </button>
           </div>
-        </div>
+        )}
 
         <div className="webplay-dialog-actions">
           <button type="button" onClick={() => void handleCopyLink()}>

@@ -1,3 +1,18 @@
+import { groundedTabletopPhoneCenterY, TABLETOP_PHONE_CENTER_Y, type ReviewView } from '../model/iphone17'
+
+export const TABLETOP_HERO_OFFSET = [3.1, 2.55, 5.95] as const
+
+export function trackedPhoneCenter(
+  view: ReviewView,
+  tabletop: boolean,
+  quaternion?: readonly [number, number, number, number],
+) {
+  if (!tabletop || (view !== 'hero' && view !== 'calibration')) return null
+  if (!quaternion) return TABLETOP_PHONE_CENTER_Y
+  const [x, y, z, w] = quaternion
+  return groundedTabletopPhoneCenterY({ x, y, z, w })
+}
+
 export interface PhoneCenterFollowStep {
   followedCenterY: number
   shiftY: number

@@ -35,7 +35,7 @@ class WebPlayRoomProtocolTest {
         )
         assertEquals("web-device", device.getString("type"))
         assertEquals("android", device.getString("platform"))
-        assertEquals("android-adaptive", device.getString("preferredProfileId"))
+        assertTrue(!device.has("preferredProfileId"))
         assertEquals("Pixel 9 Pro", device.getString("modelHint"))
 
         val pose = JSONObject(

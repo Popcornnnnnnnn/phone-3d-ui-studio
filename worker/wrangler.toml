@@ -14,3 +14,7 @@ class_name = "RoomRelay"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RoomRelay"]
+
+[[previews.durable_objects.bindings]]
+name = "ROOM_RELAY"
+class_name = "RoomRelay"

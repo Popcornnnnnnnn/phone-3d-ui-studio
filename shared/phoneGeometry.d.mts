@@ -25,6 +25,9 @@ export type PhoneProfileId =
   | 'iphone-16-plus'
   | 'iphone-16-pro'
   | 'iphone-16-pro-max'
+  | 'pixel-9'
+  | 'pixel-9-pro'
+  | 'pixel-9-pro-xl'
   | 'android-adaptive'
 
 export type PhoneFinishId =
